@@ -1,7 +1,7 @@
 // 🧸 Jaunie 3D objekti (2.0 komplekts, 1.37.0): viens kopīgs materiāls (toyMaterial), katrs objekts — viens tīkls.
 // Izveidots ar dizaina AI no katalogs.html; spēles moduļi (characters, props, vehicles, bus, farmyard, market) pārsūta savus build* šeit.
 // Mežvidu Draugi — 3D asset kit v2 (three.js r160). Generated 2026-11-20.
-// Usage: import * as A from './mezvidu-assets.js?v=2.5.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
+// Usage: import * as A from './mezvidu-assets.js?v=2.6.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
 import * as THREE from 'three';
 
 // =====================================================================
@@ -432,6 +432,9 @@ async function loadVillage() {
   const response = await fetch(url);
   if (!response.ok) throw Error(response.status);
   const raw = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+  registerParts(raw);
+}
+export function registerParts(raw) {
   for (const [name, groups] of Object.entries(raw)) {
     village.set(name, groups.map(([joint, color, rough, metal, mode, vertices, faces]) => {
       const geometry = new THREE.BufferGeometry();
@@ -446,7 +449,7 @@ async function loadVillage() {
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
       geometry.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
       geometry.setIndex(faces);
-      const opts = {rough,metal,light,double:mode==='leaf',sway:mode==='leaf' ? .34 : 0,
+      const opts = {rough,metal,light,emit:mode==='light'?1:0,double:mode==='leaf',sway:mode==='leaf' ? .34 : 0,
         ch:mode==='glass'?'glass':'main'};
       return {joint,geometry,color,opts};
     }));
@@ -1759,26 +1762,28 @@ export function buildCar(color = '#3a7d44') {
 export function buildSled(color = '#d8262a') {
   const k = new Kit(23);
   const root = k.root, body = k.group('body', root);
-  const B = { bone: body };
-  k.add(G.caps(0.36, 0.8, 4, 14), color, { ...B, p: [0, 0.62, 0.72], r: [Math.PI / 2 - 0.25, 0, 0], s: [1.15, 1, 0.75], ...PAINT, grad: [0.8, 1.1] });
-  k.add(G.rbox(0.92, 0.3, 1.0, 0.1), color, { ...B, p: [0, 0.74, 0.45], ...PAINT });
-  k.add(G.rbox(0.98, 0.28, 1.7, 0.1), color, { ...B, p: [0, 0.56, -0.45], ...PAINT, grad: [0.8, 1.05] });
-  k.add(G.rbox(0.98, 0.06, 1.7, 0.03), '#ffffff', { ...B, p: [0, 0.58, -0.45], s: [1.01, 1, 1.002], ...PAINT });
-  k.add(G.rbox(0.58, 0.2, 1.15, 0.09), '#2b2c30', { ...B, p: [0, 0.84, -0.55], rough: 0.75 });
-  k.add(G.box(0.8, 0.42, 0.03), '#9fc8e0', { ...B, p: [0, 1.06, 0.2], r: [-0.55, 0, 0], rough: 0.05, ch: 'glass' });
-  k.add(G.cyl(0.1, 0.1, 0.06, 14), '#fff6d8', { ...B, p: [0, 0.8, 1.16], r: [Math.PI / 2 - 0.3, 0, 0], rough: 0.2, emit: 0.7 });
-  k.add(G.rbox(0.5, 0.08, 0.04, 0.02), '#e8352a', { ...B, p: [0, 0.62, -1.31], emit: 0.4 });
-  rod(k, [0, 0.86, 0.2], [0, 1.02, 0.05], 0.03, '#2a2c30', { ...B, ...DARK });
-  rod(k, [-0.36, 1.04, 0.02], [0.36, 1.04, 0.02], 0.022, '#c9cfd4', { ...B, ...CHROME });
-  for (const sx of [-1, 1]) k.add(G.cyl(0.032, 0.032, 0.13, 8), '#2a2c30', { ...B, p: [sx * 0.4, 1.04, 0.02], r: [0, 0, Math.PI / 2], ...DARK });
-  // track + rollers
-  k.add(G.rbox(0.6, 0.3, 1.5, 0.13), '#1d1d1f', { ...B, p: [0, 0.2, -0.7], ...RUBBER, vc: (v) => (Math.floor((v.z + 2) / 0.09) % 2 ? '#2b2b2e' : null) });
-  for (let i = 0; i < 4; i++) k.add(G.cyl(0.11, 0.11, 0.64, 10), '#43464c', { ...B, p: [0, 0.17, -1.35 + i * 0.42], r: [0, 0, Math.PI / 2], ...DARK });
-  // skis
-  for (const sx of [-1, 1]) {
-    k.add(G.rbox(0.16, 0.05, 1.15, 0.02), '#2a2c30', { ...B, p: [sx * 0.46, 0.05, 0.7], ...DARK });
-    k.add(G.rbox(0.16, 0.05, 0.32, 0.02), '#2a2c30', { ...B, p: [sx * 0.46, 0.12, 1.36], r: [-0.6, 0, 0], ...DARK });
-    rod(k, [sx * 0.46, 0.08, 0.75], [sx * 0.3, 0.55, 0.65], 0.03, '#c9cfd4', { ...B, ...CHROME });
+  if(!villageParts(k,'sled',color)) {
+    const B = { bone: body };
+    k.add(G.caps(0.36, 0.8, 4, 14), color, { ...B, p: [0, 0.62, 0.72], r: [Math.PI / 2 - 0.25, 0, 0], s: [1.15, 1, 0.75], ...PAINT, grad: [0.8, 1.1] });
+    k.add(G.rbox(0.92, 0.3, 1.0, 0.1), color, { ...B, p: [0, 0.74, 0.45], ...PAINT });
+    k.add(G.rbox(0.98, 0.28, 1.7, 0.1), color, { ...B, p: [0, 0.56, -0.45], ...PAINT, grad: [0.8, 1.05] });
+    k.add(G.rbox(0.98, 0.06, 1.7, 0.03), '#ffffff', { ...B, p: [0, 0.58, -0.45], s: [1.01, 1, 1.002], ...PAINT });
+    k.add(G.rbox(0.58, 0.2, 1.15, 0.09), '#2b2c30', { ...B, p: [0, 0.84, -0.55], rough: 0.75 });
+    k.add(G.box(0.8, 0.42, 0.03), '#9fc8e0', { ...B, p: [0, 1.06, 0.2], r: [-0.55, 0, 0], rough: 0.05, ch: 'glass' });
+    k.add(G.cyl(0.1, 0.1, 0.06, 14), '#fff6d8', { ...B, p: [0, 0.8, 1.16], r: [Math.PI / 2 - 0.3, 0, 0], rough: 0.2, emit: 0.7 });
+    k.add(G.rbox(0.5, 0.08, 0.04, 0.02), '#e8352a', { ...B, p: [0, 0.62, -1.31], emit: 0.4 });
+    rod(k, [0, 0.86, 0.2], [0, 1.02, 0.05], 0.03, '#2a2c30', { ...B, ...DARK });
+    rod(k, [-0.36, 1.04, 0.02], [0.36, 1.04, 0.02], 0.022, '#c9cfd4', { ...B, ...CHROME });
+    for (const sx of [-1, 1]) k.add(G.cyl(0.032, 0.032, 0.13, 8), '#2a2c30', { ...B, p: [sx * 0.4, 1.04, 0.02], r: [0, 0, Math.PI / 2], ...DARK });
+    // track + rollers
+    k.add(G.rbox(0.6, 0.3, 1.5, 0.13), '#1d1d1f', { ...B, p: [0, 0.2, -0.7], ...RUBBER, vc: (v) => (Math.floor((v.z + 2) / 0.09) % 2 ? '#2b2b2e' : null) });
+    for (let i = 0; i < 4; i++) k.add(G.cyl(0.11, 0.11, 0.64, 10), '#43464c', { ...B, p: [0, 0.17, -1.35 + i * 0.42], r: [0, 0, Math.PI / 2], ...DARK });
+    // skis
+    for (const sx of [-1, 1]) {
+      k.add(G.rbox(0.16, 0.05, 1.15, 0.02), '#2a2c30', { ...B, p: [sx * 0.46, 0.05, 0.7], ...DARK });
+      k.add(G.rbox(0.16, 0.05, 0.32, 0.02), '#2a2c30', { ...B, p: [sx * 0.46, 0.12, 1.36], r: [-0.6, 0, 0], ...DARK });
+      rod(k, [sx * 0.46, 0.08, 0.75], [sx * 0.3, 0.55, 0.65], 0.03, '#c9cfd4', { ...B, ...CHROME });
+    }
   }
   const seats = [-0.45, -1.0].map((z, i) => k.marker('seat', body, [0, 0.8 + i * 0.03, z]));
   const pet = k.marker('pet', body, [0, 0.86, -1.32]);

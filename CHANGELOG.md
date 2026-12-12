@@ -1,5 +1,11 @@
 # Izmaiņu žurnāls
 
+## 2.6.0 — 2026-12-12
+- Ziemas zemē pārbūvēts slēpotāju namiņš, abas pacēlāja stacijas, krēsli, slēpju statīvs un sniega motocikls.
+- Egļu zarus klāj sniegs. Starp kokiem redzami apsniguši akmeņi un mežrozīšu krūmi, bet tālumā paceļas kalnu grēdas.
+- Slēpes sniegā atstāj pēdas, uz ceļiem redzamas riepu sliedes. Sniegputenī mainās gaisma un redzamība.
+- Laukumā ir jaunas ragavas un laternas. Piku kauju laukumā izveidoti sniega bloku aizsegi un jauni sniegavīri.
+
 ## 2.5.0 — 2026-12-12
 - Sētā ir jaunas stikla siltumnīcas ar bīdāmām durvīm, ķieģeļu pamatiem un tomātu dobēm. Autobusu pieturās ir koka nojumes un soliņi.
 - Četrvietīgajai mašīnai ir pārveidota virsbūve, salons un riepas.

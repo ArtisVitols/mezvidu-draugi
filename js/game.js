@@ -1,35 +1,36 @@
-import { gardenSun } from './summer.js?v=2.5.0';
+import { prepareWinter, winterSun } from './alpine.js?v=2.6.0';
+import { gardenSun } from './summer.js?v=2.6.0';
 import * as THREE from 'three';
-import { World, WATER_Y, TRACK_Y, TRACK_N, TRACK_WIDTH, GARDEN_SLOTS, plotSign, yardPart, VENDORS, SPAWN, VILLAGE_Y, HALF, SIZE, PLAY_RADIUS } from './world.js?v=2.5.0';
-import { buildAnimal, buildNPC, buildKart, buildCart, buildMushroom, buildStar, buildCrop, flattenStatic } from './characters.js?v=2.5.0';
-import { Controls } from './controls.js?v=2.5.0';
+import { World, WATER_Y, TRACK_Y, TRACK_N, TRACK_WIDTH, GARDEN_SLOTS, plotSign, yardPart, VENDORS, SPAWN, VILLAGE_Y, HALF, SIZE, PLAY_RADIUS } from './world.js?v=2.6.0';
+import { buildAnimal, buildNPC, buildKart, buildCart, buildMushroom, buildStar, buildCrop, flattenStatic } from './characters.js?v=2.6.0';
+import { Controls } from './controls.js?v=2.6.0';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { WORLD_SEED, CROPS, MUSHROOMS, HATS, KART_COLORS, ICE_CREAM_PRICE, QUESTS, NPC_TYPES, EMOTES, RACE_LAPS, ANIMALS, TREES, FRUITS, CLOTHES, SLOTS, DECOR } from './data.js?v=2.5.0';
-import { writeSave } from './save.js?v=2.5.0';
-import { Sound } from './sound.js?v=2.5.0';
-import { getVolume, setVolume, getFxVolume, setFxVolume, getVoiceVolume, setVoiceVolume, voice, voiceOn, setVoiceOn } from './audio.js?v=2.5.0';
-import { BugSpot } from './bugspot.js?v=2.5.0';
-import { VERSION, BUILD_DATE } from './version.js?v=2.5.0';
-import { makeTextSprite, makeTag, angleLerp, clamp, lerp, smoothstep, canvasTexture } from './util.js?v=2.5.0';
-import { $, toast, showPanel, refreshPanel, closePanel, panelOpen, el, itemRow, sfx, fmtTime } from './ui.js?v=2.5.0';
-import { icon, iconEl, fishSvg } from './icons.js?v=2.5.0';
-import { Activities, makeTeam } from './activities.js?v=2.5.0';
-import { Quality, QUALITY, Q_MODES, loadQualityMode, startLevel, statsWanted } from './quality.js?v=2.5.0';
-import { hdrEnvironment } from './gfx.js?v=2.5.0';
-import { buildRod, buildDecor } from './props.js?v=2.5.0';
-import { buildStall, buildBunting } from './market.js?v=2.5.0';
-import { InstanceField } from './instancing.js?v=2.5.0';
-import { WinterZone, Winter, winterMap, WINTER_ICONS } from './winter.js?v=2.5.0';
-import { Vehicles } from './vehicles.js?v=2.5.0';
-import { Farm, fmtLeft } from './farm.js?v=2.5.0';
-import { PlainZone, ZONES, ZONE_IDS, DIRS, ZONE_HALF, CROSS_AT, zoneOffset, zoneBounds, alongLat, neighbour, openSides, freeGpu, plainRoads, smoothRoad, FARM, FOREST, RACE } from './zones.js?v=2.5.0';
-import { FISH, BERRIES, COOKED, PETS, PLACES, MAP_PIECES, WEEKLY_REWARD } from './data.js?v=2.5.0';
-import { plotOf } from './world.js?v=2.5.0';
-import { kartClamp } from './racetrack.js?v=2.5.0';
-import { Bus, BUS_STOPS } from './bus.js?v=2.5.0';
-import { Garden, UNLOCK } from './garden.js?v=2.5.0';
-import { MZ } from './assets.js?v=2.5.0';
-import { TrailZone, Trail, trailMap, trailIcons, trailItem, TASKS as TRAIL_TASKS } from './trail.js?v=2.5.0';
+import { WORLD_SEED, CROPS, MUSHROOMS, HATS, KART_COLORS, ICE_CREAM_PRICE, QUESTS, NPC_TYPES, EMOTES, RACE_LAPS, ANIMALS, TREES, FRUITS, CLOTHES, SLOTS, DECOR } from './data.js?v=2.6.0';
+import { writeSave } from './save.js?v=2.6.0';
+import { Sound } from './sound.js?v=2.6.0';
+import { getVolume, setVolume, getFxVolume, setFxVolume, getVoiceVolume, setVoiceVolume, voice, voiceOn, setVoiceOn } from './audio.js?v=2.6.0';
+import { BugSpot } from './bugspot.js?v=2.6.0';
+import { VERSION, BUILD_DATE } from './version.js?v=2.6.0';
+import { makeTextSprite, makeTag, angleLerp, clamp, lerp, smoothstep, canvasTexture } from './util.js?v=2.6.0';
+import { $, toast, showPanel, refreshPanel, closePanel, panelOpen, el, itemRow, sfx, fmtTime } from './ui.js?v=2.6.0';
+import { icon, iconEl, fishSvg } from './icons.js?v=2.6.0';
+import { Activities, makeTeam } from './activities.js?v=2.6.0';
+import { Quality, QUALITY, Q_MODES, loadQualityMode, startLevel, statsWanted } from './quality.js?v=2.6.0';
+import { hdrEnvironment } from './gfx.js?v=2.6.0';
+import { buildRod, buildDecor } from './props.js?v=2.6.0';
+import { buildStall, buildBunting } from './market.js?v=2.6.0';
+import { InstanceField } from './instancing.js?v=2.6.0';
+import { WinterZone, Winter, winterMap, WINTER_ICONS } from './winter.js?v=2.6.0';
+import { Vehicles } from './vehicles.js?v=2.6.0';
+import { Farm, fmtLeft } from './farm.js?v=2.6.0';
+import { PlainZone, ZONES, ZONE_IDS, DIRS, ZONE_HALF, CROSS_AT, zoneOffset, zoneBounds, alongLat, neighbour, openSides, freeGpu, plainRoads, smoothRoad, FARM, FOREST, RACE } from './zones.js?v=2.6.0';
+import { FISH, BERRIES, COOKED, PETS, PLACES, MAP_PIECES, WEEKLY_REWARD } from './data.js?v=2.6.0';
+import { plotOf } from './world.js?v=2.6.0';
+import { kartClamp } from './racetrack.js?v=2.6.0';
+import { Bus, BUS_STOPS } from './bus.js?v=2.6.0';
+import { Garden, UNLOCK } from './garden.js?v=2.6.0';
+import { MZ } from './assets.js?v=2.6.0';
+import { TrailZone, Trail, trailMap, trailIcons, trailItem, TASKS as TRAIL_TASKS } from './trail.js?v=2.6.0';
 
 const ANIM = ['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'pet', 'wave', 'fish', 'ski', 'lift', 'throw'];
 const MUSH_RESPAWN = 120000;
@@ -174,6 +175,7 @@ export class Game {
     this.initTrail();
     this.initBugSpot();
     await step(0.88, 'Ejam uz tavu vietu…');
+    if (sz==='n') await prepareWinter();
     this.switchZone(sz, sp, null); // ielādējas saglabātā zeme (mežs tiek izlādēts, ja tā nav mežs)
     this.controls = new Controls($('touch'));
     this.bindHud();
@@ -780,6 +782,7 @@ export class Game {
       if (this.net && this.net.busyPing) this.net.busyPing(45); // 1.48.0: ielāde var aizņemt lapu — draugi tik ilgi negaida sirdspukstus
       await new Promise((r) => setTimeout(r, 380)); // ekrāns paspēj aptumšoties
       let ready;
+      if (dest==='n') await prepareWinter();
       try { ready = this.switchZone(dest, pos, heading); } catch (e) { console.error(e); }
       await Promise.race([ready, new Promise((r) => setTimeout(r, 8000))]);
       // pirmais kadrs jaunajā zemē (ēnotāju kompilēšana) vēl zem ielādes ekrāna
@@ -1663,28 +1666,29 @@ export class Game {
 
   updateSun(dt) {
     const p = this.me.pos;
-    this.sunDir.copy(this.zone === FARM ? gardenSun : this.defaultSun);
+    const winter=this.zone==='n';
+    this.sunDir.copy(winter ? winterSun : this.zone === FARM ? gardenSun : this.defaultSun);
     const sx = Math.round(p.x / 4) * 4, sz = Math.round(p.z / 4) * 4;
     this.sun.target.position.set(sx, p.y, sz);
     this.sun.position.set(sx + this.sunDir.x * 120, p.y + this.sunDir.y * 120, sz + this.sunDir.z * 120);
     this.sky.position.copy(this.camera.position);
     const summer = this.zone === FARM;
-    if (this.summerLight !== summer || this.lightQuality !== this.Q) {
-      this.summerLight = summer;
+    if (this.lightZone !== this.zone || this.lightQuality !== this.Q) {
+      this.lightZone = this.zone;
       this.lightQuality = this.Q;
       this.sky.material.uniforms.sunPosition.value.copy(this.sunDir);
-      this.sun.color.set(summer ? '#ffdbab' : '#fff1d6');
+      this.sun.color.set(winter ? '#ffe4c5' : summer ? '#ffdbab' : '#fff1d6');
       this.sun.intensity = summer ? 4.25 : 3.2;
       const fog = this.stage.fog;
       if (this.zone !== 'n') fog.color.set(summer ? '#d2d2c8' : '#a9c6dc');
       fog.near = this.Q.fog[0] * (summer ? .43 : 1);
       fog.far = this.Q.fog[1] * (summer ? .73 : 1);
       const sc = this.sun.shadow.camera;
-      const radius = summer ? (this.Q.cheap ? 19 : 31) : 45;
+      const radius = summer || winter ? (this.Q.cheap ? 19 : 31) : 45;
       sc.left = sc.bottom = -radius;
       sc.right = sc.top = radius;
       sc.updateProjectionMatrix();
-      this.sky.material.uniforms.turbidity.value = summer ? 2.85 : 2.5;
+      this.sky.material.uniforms.turbidity.value = winter ? 3.2 : summer ? 2.85 : 2.5;
     }
     if (summer) this.farmW.updateLife(p,dt);
     this.autoQuality(); // grafikas līmenis pēc fps (quality.js)

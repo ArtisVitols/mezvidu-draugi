@@ -1,16 +1,17 @@
+import { alpine, winterSky, skiTracks } from './alpine.js?v=2.6.0';
 // ❄️ Ziemas zeme (ziemeļu zeme): sniega klajums, liels slēpošanas kalns ar krēslu pacēlāju, sniega piku kaujas laukums,
 // sniegotas eglītes, izrotāta Ziemassvētku egle, sniegavīri, ziemeļbrieži un sniegputenis.
 // WinterZone — zemes modelis (uzbūvē, ieejot, izmet, izejot). Winter — Game papildinājums: slēpošana, pacēlājs,
 // sniega pikas (arī ar draugiem), ziemas drēbes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ZONE_HALF, GROUND_Y, DIRS, clampSquare, openSides, buildBorderPosts, disposeTree, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, roadMaterial } from './zones.js?v=2.5.0';
-import { makeTextSprite, canvasTexture, mat, smoothstep, lerp, angleLerp, clamp } from './util.js?v=2.5.0';
-import { buildNPC, buildAnimal, flattenStatic } from './characters.js?v=2.5.0';
-import { loadTexture } from './gfx.js?v=2.5.0';
-import { InstanceField } from './instancing.js?v=2.5.0';
-import { makeNoise2D, mulberry32 } from './noise.js?v=2.5.0';
-import { $, toast, sfx } from './ui.js?v=2.5.0';
+import { ZONE_HALF, GROUND_Y, DIRS, clampSquare, openSides, buildBorderPosts, disposeTree, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, roadMaterial } from './zones.js?v=2.6.0';
+import { makeTextSprite, canvasTexture, mat, smoothstep, lerp, angleLerp, clamp } from './util.js?v=2.6.0';
+import { buildNPC, buildAnimal, flattenStatic } from './characters.js?v=2.6.0';
+import { loadTexture } from './gfx.js?v=2.6.0';
+import { InstanceField } from './instancing.js?v=2.6.0';
+import { makeNoise2D, mulberry32 } from './noise.js?v=2.6.0';
+import { $, toast, sfx } from './ui.js?v=2.6.0';
 
 const SEED = 9137;
 const TAU = Math.PI * 2;
@@ -187,16 +188,76 @@ function buildSnowTiles(geo, G, mat) {
 
 // ---------- materiāli un modeļi ----------
 let snowMat = null;
+function snowRoad(){
+  const rand=mulberry32(715);
+  const texture=canvasTexture(128,256,(ctx,w,h)=>{
+    const image=ctx.createImageData(w,h);
+    for(let i=0;i<w*h;i++){
+      const u=(i%w)/w,v=Math.floor(i/w);
+      const rut=Math.abs(Math.abs(u-.5)-.196+.009*Math.sin(v*.0491));
+      const tread=rut<.047&&((v+Math.round(71*rut))%7)<2;
+      const light=184+rand()*39-69*(1-smoothstep(.018,.064,rut))-(tread?26:0);
+      image.data.set([light-7,light,light+7,255*smoothstep(0,.14,Math.min(u,1-u))],4*i);
+    }
+    ctx.putImageData(image,0,0);
+  });
+  texture.wrapT=THREE.RepeatWrapping;
+  return new THREE.MeshStandardMaterial({map:texture,roughness:.71,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+}
 function snowMaterial() {
   if (snowMat) return snowMat;
   const m = new THREE.MeshStandardMaterial({ color: '#e4eaf1', roughness: 0.72, metalness: 0 });
+  // Planar contact shadows and packed paths stay in register across all terrain LODs.
+  const mask=canvasTexture(1024,1024,ctx=>{
+    ctx.fillStyle='white';ctx.fillRect(0,0,1024,1024);
+    ctx.translate(512,512);ctx.scale(1.024,1.024);
+    function shade(x,z,w,h,angle,alpha) {
+      ctx.save();ctx.translate(x,z);ctx.rotate(angle);ctx.scale(w,h);
+      const gradient=ctx.createRadialGradient(0,0,0,0,0,1);
+      gradient.addColorStop(0,'rgba(39,66,100,'+alpha+')');
+      gradient.addColorStop(1,'rgba(39,66,100,0)');
+      ctx.fillStyle=gradient;ctx.fillRect(-1,-1,2,2);ctx.restore();
+    }
+    for(const {x,z,s} of winterTrees()){
+      shade(x,z,3*s,3*s,0,.78);
+      shade(x+3*s,z-2.25*s,6*s,2.1*s,-.65,.57);
+    }
+    for(const road of winterRoads()){
+      ctx.beginPath();for(const p of road)ctx.lineTo(p.x,p.z);
+      ctx.strokeStyle='#c9d4db';ctx.lineWidth=7.6;ctx.stroke();
+    }
+    ctx.lineCap='round';
+    ctx.strokeStyle='#c1cdd4';ctx.lineWidth=2.7;
+    ctx.beginPath();ctx.moveTo(110,87);ctx.bezierCurveTo(100,103,84,89,62,104);ctx.stroke();
+    ctx.beginPath();ctx.arc(95,225,12,0,TAU);ctx.stroke();
+    for(let i=0;i<6;i++){
+      const a=i*TAU/6+.3;
+      shade(95+20*Math.cos(a),225+20*Math.sin(a),1.6,1.6,0,.44);
+    }
+    for(const [x,z,r] of [[81,233,2],[108,235,2],[103,216,3],[95,225,7],[112,84,7],[95,225,7],[42,62,9],[42,-238,9]]) {
+      shade(x,z,r*1.2,r*1.2,0,.89);shade(x+4,z-3,r+4,r,-.65,.65);
+    }
+  });
+  mask.flipY=false;mask.colorSpace=THREE.NoColorSpace;
+  m.userData.snowMask=mask;
+  m.addEventListener('dispose',()=>mask.dispose());
   // dzirkstošas sniega kristāliņu atblāzmas, kas mainās, kustoties kamerai
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSnowMask={value:mask};
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnowP;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnowP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnowP;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnowP; uniform sampler2D uSnowMask;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 ground=vSnowP.xz;
+        vec3 shade=texture2D(uSnowMask,.5+ground*.001).rgb;
+        float ripples=sin(dot(ground,vec2(.45,.31))+sin(ground.y*.72)*.43);
+        float piste=(1.-smoothstep(48.,58.,abs(ground.x+30.5)))*(1.-smoothstep(155.,181.,abs(ground.y+93.)));
+        float cord=sin(ground.x*37.+sin(ground.y*.12)*3.)*(1.-smoothstep(4.,15.,distance(cameraPosition,vSnowP)));
+        diffuseColor.rgb*=shade*mix(vec3(.94,.97,1.)+ripples*.027,vec3(.845,.914,.964)+cord*.051,piste);
+      `)
       .replace('#include <opaque_fragment>', `
 {
+  outgoingLight*=mix(vec3(.53,.61,.73),vec3(1.),smoothstep(.14,.96,shade.r));
   vec3 cell = floor(vSnowP * 18.0);
   float r = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
   vec3 Vd = normalize(cameraPosition - vSnowP);
@@ -207,10 +268,10 @@ function snowMaterial() {
 }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'snow-v1';
+  m.customProgramCacheKey = () => 'snow-v2';
   loadTexture('assets/tex/snow_n.jpg', false, 1).then((t) => {
     t.repeat.set(0.25, 0.25); // pasaules mērogs: uv ir metros
-    m.normalMap = t; m.normalScale.set(0.9, 0.9); m.needsUpdate = true;
+    m.normalMap = t; m.normalScale.set(.46,.46); m.needsUpdate = true;
   }).catch((e) => console.warn(e));
   snowMat = m;
   m.addEventListener('dispose', () => { if (snowMat === m) snowMat = null; });
@@ -220,6 +281,8 @@ function snowMaterial() {
 // sniegota egle: stumbrs, zaru stāvi un sniega cepures — viena ģeometrija ar virsotņu krāsām
 const treeTpl = {};
 function snowyTreeTemplate(kind) {
+  const fir=alpine(kind);
+  if (fir) return new THREE.Group().add(fir);
   if (treeTpl[kind]) return treeTpl[kind];
   const parts = [], col = new THREE.Color();
   const add = (g, hex, jitter = 0) => {
@@ -253,6 +316,12 @@ let treeM = null;
 function treeMat() { return treeM || (treeM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })); }
 
 function snowman(scale = 1, hat = 'top') {
+  const mesh=alpine(hat);
+  if(mesh) {
+    const group=new THREE.Group().add(mesh);
+    group.scale.setScalar(scale);
+    return group;
+  }
   const g = new THREE.Group(), snow = mat('#f4f7fb', { roughness: 0.9 });
   const ball = (r, y) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), snow); m.position.y = y; m.castShadow = true; m.receiveShadow = true; g.add(m); };
   ball(0.75, 0.62); ball(0.55, 1.62); ball(0.4, 2.35);
@@ -287,6 +356,8 @@ function snowman(scale = 1, hat = 'top') {
 // krēsla pacēlāja krēsls: sēdekļa virsa y=0, pakaramais stienis uz augšu līdz trosei (2.3 m)
 let chairG = null;
 export function chairGeometry() {
+  const model=alpine('chair');
+  if(model) return model.geometry;
   if (chairG) return chairG;
   const parts = [], col = new THREE.Color();
   const add = (g, hex) => { const n = g.attributes.position.count, c = new Float32Array(n * 3); col.set(hex); for (let i = 0; i < n; i++) c.set([col.r, col.g, col.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); parts.push(g.index ? g.toNonIndexed() : g); };
@@ -302,7 +373,7 @@ export function chairGeometry() {
   return chairG;
 }
 let chairM = null;
-export function chairMaterial() { return chairM || (chairM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 })); }
+export function chairMaterial() { return alpine('chair')?.material || chairM || (chairM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 })); }
 
 // ---------- sniegputenis: daļiņas ap kameru, kustība ēnotājā (viens zīmēšanas izsaukums) ----------
 function buildSnowfall() {
@@ -327,14 +398,14 @@ function buildSnowfall() {
         p = mod(p - uCam + uBox * 0.5, uBox) + uCam - uBox * 0.5;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = (3.0 + aRnd * 4.0) * (32.0 / max(1.0, -mv.z));
-        vA = smoothstep(45.0, 18.0, -mv.z) * smoothstep(1.5, 4.5, -mv.z); // tuvās pārslas neaizsedz skatu
+        gl_PointSize = clamp((1.0 + aRnd * 2.3) * (23.0 / max(1.0, -mv.z)),1.0,8.0);
+        vA = (1.0-smoothstep(18.0,45.0,-mv.z)) * smoothstep(1.5, 4.5, -mv.z); // tuvās pārslas neaizsedz skatu
       }`,
     fragmentShader: `
       uniform float uAmt; varying float vA;
       void main() {
         vec2 c = gl_PointCoord - 0.5;
-        float a = smoothstep(0.5, 0.15, length(c));
+        float a = 1.0-smoothstep(.03,.5,length(c));
         gl_FragColor = vec4(vec3(1.0), a * vA * uAmt * 0.95);
       }`,
   });
@@ -434,6 +505,7 @@ export class WinterZone {
       if (k !== t.k) { t.lods[t.k].visible = false; t.lods[k].visible = true; t.k = k; }
     }
     if (!this.trees) return;
+    this.edges?.update(x,z);
     this.trees.update(x, z);
     this.treesLo.view = Math.min(420, this.viewFar || 420);
     this.treesLo.update(x, z);
@@ -468,6 +540,8 @@ export class WinterZone {
     this.trees.build(G);
     this.treesLo = new InstanceField(trees, (k) => snowyTreeTemplate(k + 'lo'), { chunk: 64, view: 420, minView: 130 });
     this.treesLo.build(G);
+    this.winterEdges();
+    this.updateVisibility(PLAZA.x, PLAZA.z);
 
     const deco = new THREE.Group();
     this.buildLift(deco);
@@ -476,7 +550,9 @@ export class WinterZone {
     this.buildCabin(deco);
     this.buildPisteMarkers(deco);
     G.add(flattenStatic(deco));
-    G.add(buildRoadMesh(winterRoads(), (x, z) => this.getHeight(x, z), 0.07));
+    winterSky(this);
+    this.tracks=skiTracks(this);
+    G.add(buildRoadMesh(winterRoads(), (x, z) => this.getHeight(x, z), .055, undefined, snowRoad()));
     // kustīgie: krēsli, Ziemassvētku lampiņas, ziemeļbrieži, sniegputenis, mērķi
     this.chairs = new THREE.InstancedMesh(chairGeometry(), chairMaterial(), CHAIRS);
     this.chairs.castShadow = true;
@@ -491,6 +567,36 @@ export class WinterZone {
     this.buildFence(G);
     parent.add(G);
     return Promise.resolve();
+  }
+
+  winterEdges() {
+    if(!alpine('hips')) return;
+    const random=mulberry32(391), items=[];
+    const put=(kind,x,z,s,ry=random()*TAU)=>{
+      items.push({kind,x,z,s,ry,id:items.length,y:this.getHeight(x,z)-.06});
+    };
+    for(const t of winterTrees()){
+      if(random()>.24)continue;
+      const a=random()*TAU;
+      put(random()<.63?'hips':'outcrop',t.x+Math.sin(a),t.z+Math.cos(a),.51+random()*.64);
+    }
+    for(const line of winterRoads())for(let j=3;j<line.length;j+=5){
+      const p=line[j],v=line[j-1];
+      const a=Math.atan2(p.x-v.x,p.z-v.z);
+      const side=(random()<.5?-1:1)*(4.61+random()*1.34);
+      put('hips',p.x+side*Math.cos(a),p.z-side*Math.sin(a),.48+random()*.47);
+    }
+    for(const s of [-1,1]){
+      const x=CABIN.x+s*5.96, z=CABIN.z+s*3.26;
+      put('rail',x,z,1,-.5);
+      for(let d=-1.85;d<2;d+=.6) this.addCollider(x+d*Math.cos(.5),z+d*Math.sin(.5),.17);
+      for(let j=0;j<7;j++){
+        const dx=s*(1.72+j*.79),dz=3.19+random()*.48;
+        put(j%3?'hips':'outcrop',CABIN.x+dx*.878-dz*.479,CABIN.z+dx*.479+dz*.878,.67+random()*.44);
+      }
+    }
+    this.edges=new InstanceField(items,k=>alpine(k),{chunk:72,view:86});
+    this.edges.build(this.group);
   }
 
   buildFence(G) {
@@ -521,15 +627,20 @@ export class WinterZone {
     const station = (z, h, cableY, label, up) => {
       const s = new THREE.Group();
       s.position.set(LIFT.x, h, z);
-      const plat = new THREE.Mesh(new THREE.BoxGeometry(9, 0.4, 9), concrete); plat.position.y = 0.0; s.add(plat);
-      for (const [x, zz] of [[-3.8, -3.8], [3.8, -3.8], [-3.8, 3.8], [3.8, 3.8]]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, cableY - h + 1.6, 0.35), steel); post.position.set(x, (cableY - h + 1.6) / 2, zz); s.add(post);
+      const replacement=alpine(up ? 'summit' : 'base');
+      if(replacement) {
+        s.add(replacement);
+      } else {
+        const plat = new THREE.Mesh(new THREE.BoxGeometry(9, 0.4, 9), concrete); plat.position.y = 0.0; s.add(plat);
+        for (const [x, zz] of [[-3.8, -3.8], [3.8, -3.8], [-3.8, 3.8], [3.8, 3.8]]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, cableY - h + 1.6, 0.35), steel); post.position.set(x, (cableY - h + 1.6) / 2, zz); s.add(post);
+        }
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.35, 9.4), red); roof.position.y = cableY - h + 1.75; s.add(roof);
+        const rs = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.3, 9.6), snowM); rs.position.y = cableY - h + 2.05; s.add(rs);
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(LIFT.off, 0.14, 8, 28), steel); wheel.rotation.x = Math.PI / 2; wheel.position.y = cableY - h + 0.05; s.add(wheel);
+        const motor = new THREE.Mesh(new THREE.BoxGeometry(3, 2.4, 2.4), red); motor.position.set(0, 1.4, up ? -5.4 : 5.4); s.add(motor);
+        const ms = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 2.6), snowM); ms.position.set(0, 2.7, up ? -5.4 : 5.4); s.add(ms);
       }
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.35, 9.4), red); roof.position.y = cableY - h + 1.75; s.add(roof);
-      const rs = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.3, 9.6), snowM); rs.position.y = cableY - h + 2.05; s.add(rs);
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(LIFT.off, 0.14, 8, 28), steel); wheel.rotation.x = Math.PI / 2; wheel.position.y = cableY - h + 0.05; s.add(wheel);
-      const motor = new THREE.Mesh(new THREE.BoxGeometry(3, 2.4, 2.4), red); motor.position.set(0, 1.4, up ? -5.4 : 5.4); s.add(motor);
-      const ms = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 2.6), snowM); ms.position.set(0, 2.7, up ? -5.4 : 5.4); s.add(ms);
       const sign = makeTextSprite(label, { fontSize: 44, bg: 'rgba(30,60,120,0.85)' }); sign.position.set(0, cableY - h + 3.2, 0); s.add(sign);
       g.add(s);
       this.addCollider(LIFT.x + (up ? 0 : 0), z + (up ? -5.4 : 5.4), 1.9);
@@ -554,11 +665,15 @@ export class WinterZone {
     }
     // slēpju statīvs pie apakšējās stacijas
     const rack = new THREE.Group(); rack.position.set(RACK.x, winterHeight(RACK.x, RACK.z), RACK.z);
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.12), wood); beam.position.y = 1.3; rack.add(beam);
-    for (const x of [-1.5, 1.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.4, 0.12), wood); p.position.set(x, 0.7, 0); rack.add(p); }
-    ['#d42a2a', '#2a6ad4', '#f2c12e', '#2fa84f', '#e8742a', '#9b3bd2'].forEach((c, i) => {
-      const sk = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.7, 0.03), mat(c, { roughness: 0.35 })); sk.position.set(-1.3 + i * 0.5, 0.85, 0.1); sk.rotation.x = -0.12; rack.add(sk);
-    });
+    const skis=alpine('rack');
+    if(skis) rack.add(skis);
+    else {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.12), wood); beam.position.y = 1.3; rack.add(beam);
+      for (const x of [-1.5, 1.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.4, 0.12), wood); p.position.set(x, 0.7, 0); rack.add(p); }
+      ['#d42a2a', '#2a6ad4', '#f2c12e', '#2fa84f', '#e8742a', '#9b3bd2'].forEach((c, i) => {
+        const sk = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.7, 0.03), mat(c, { roughness: 0.35 })); sk.position.set(-1.3 + i * 0.5, 0.85, 0.1); sk.rotation.x = -0.12; rack.add(sk);
+      });
+    }
     const rs = makeTextSprite('⛷️ Slēpes', { fontSize: 40, bg: 'rgba(120,70,30,0.85)' }); rs.position.y = 2.3; rack.add(rs);
     g.add(rack);
     this.addCollider(RACK.x, RACK.z, 1.2);
@@ -598,23 +713,33 @@ export class WinterZone {
     }
     // ragavas ar dāvanām
     const sl = new THREE.Group(); const sx = PLAZA.x + 8, sz = PLAZA.z - 9; sl.position.set(sx, winterHeight(sx, sz), sz); sl.rotation.y = 0.6;
-    const red = mat('#b8221e', { roughness: 0.45, metalness: 0.2 }), gold = mat('#d8b040', { roughness: 0.3, metalness: 0.8 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 2.6), red); body.position.y = 0.75; sl.add(body);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.25), red); back.position.set(0, 1.4, -1.15); sl.add(back);
-    for (const s of [-1, 1]) {
-      const run = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.05, 6, 24, Math.PI * 0.35), gold); run.rotation.y = Math.PI / 2; run.position.set(s * 0.7, 1.55, 0.3); run.rotation.z = Math.PI * 1.15; sl.add(run);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 3.0), gold); bar.position.set(s * 0.7, 0.08, 0.2); sl.add(bar);
+    const replacement=alpine('sleigh');
+    if(replacement) {
+      sl.add(replacement);
+    } else {
+      const red = mat('#b8221e', { roughness: 0.45, metalness: 0.2 }), gold = mat('#d8b040', { roughness: 0.3, metalness: 0.8 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 2.6), red); body.position.y = 0.75; sl.add(body);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.25), red); back.position.set(0, 1.4, -1.15); sl.add(back);
+      for (const s of [-1, 1]) {
+        const run = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.05, 6, 24, Math.PI * 0.35), gold); run.rotation.y = Math.PI / 2; run.position.set(s * 0.7, 1.55, 0.3); run.rotation.z = Math.PI * 1.15; sl.add(run);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 3.0), gold); bar.position.set(s * 0.7, 0.08, 0.2); sl.add(bar);
+      }
+      for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.4, 0.45), mat(cols[i], { roughness: 0.5 })); b.position.set(-0.4 + (i % 2) * 0.7, 1.3, -0.3 + Math.floor(i / 2) * 0.6); b.rotation.y = i * 0.7; sl.add(b); }
     }
-    for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.4, 0.45), mat(cols[i], { roughness: 0.5 })); b.position.set(-0.4 + (i % 2) * 0.7, 1.3, -0.3 + Math.floor(i / 2) * 0.6); b.rotation.y = i * 0.7; sl.add(b); }
     g.add(sl);
     this.addCollider(sx, sz, 1.6);
     // laternas ap laukumu
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * TAU + 0.3, x = PLAZA.x + Math.cos(a) * 20, z = PLAZA.z + Math.sin(a) * 20;
       const l = new THREE.Group(); l.position.set(x, winterHeight(x, z), z);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3, 8), mat('#222428', { roughness: 0.4, metalness: 0.6 })); pole.position.y = 1.5; l.add(pole);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshStandardMaterial({ color: '#fff2c0', emissive: '#ffc860', emissiveIntensity: 1.2 })); lamp.position.y = 3.15; l.add(lamp);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.25, 10), mat('#f4f7fb', { roughness: 0.9 })); cap.position.y = 3.42; l.add(cap);
+      const replacement=alpine('lantern');
+      if(replacement) {
+        l.add(replacement);
+      } else {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3, 8), mat('#222428', { roughness: 0.4, metalness: 0.6 })); pole.position.y = 1.5; l.add(pole);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshStandardMaterial({ color: '#fff2c0', emissive: '#ffc860', emissiveIntensity: 1.2 })); lamp.position.y = 3.15; l.add(lamp);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.25, 10), mat('#f4f7fb', { roughness: 0.9 })); cap.position.y = 3.42; l.add(cap);
+      }
       g.add(l);
       this.addCollider(x, z, 0.3);
     }
@@ -625,8 +750,13 @@ export class WinterZone {
     const snowM = mat('#eef3f8', { roughness: 0.92 });
     // sniega vaļņi (noapaļoti) — aizsegi
     const wall = (x, z, len, rot = 0, h = 1.25) => {
-      const geo = new THREE.CapsuleGeometry(0.6, len, 4, 10); geo.rotateZ(Math.PI / 2); geo.scale(1, h / 1.2, 1);
-      const m = new THREE.Mesh(geo, snowM); m.position.set(x, y + 0.35, z); m.rotation.y = rot; m.castShadow = true; m.receiveShadow = true; g.add(m);
+      const replacement=alpine('bank');
+      if(replacement) {
+        replacement.position.set(x,y+.35,z); replacement.rotation.y=rot; replacement.scale.set(len+1.2,h/1.2,1); g.add(replacement);
+      } else {
+        const geo = new THREE.CapsuleGeometry(0.6, len, 4, 10); geo.rotateZ(Math.PI / 2); geo.scale(1, h / 1.2, 1);
+        const m = new THREE.Mesh(geo, snowM); m.position.set(x, y + 0.35, z); m.rotation.y = rot; m.castShadow = true; m.receiveShadow = true; g.add(m);
+      }
       const c = Math.cos(rot), s = Math.sin(rot), hl = len / 2 + 0.6;
       for (let t = -hl; t <= hl + 0.01; t += 0.9) this.addCollider(x + c * t, z - s * t, 0.6);
       // pikām: taisnstūris ap valni (ass sakrīt ar x vai z)
@@ -655,20 +785,25 @@ export class WinterZone {
 
   buildCabin(g) {
     const c = new THREE.Group(); const y = winterHeight(CABIN.x, CABIN.z); c.position.set(CABIN.x, y - 0.1, CABIN.z); c.rotation.y = -0.5;
-    const log = mat('#7a5232', { roughness: 0.9 }), snowM = mat('#f4f7fb', { roughness: 0.9 });
-    const walls = new THREE.Mesh(new THREE.BoxGeometry(7, 3.2, 5.5), log); walls.position.y = 1.6; c.add(walls);
-    for (let i = 0; i < 8; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 7.3, 8), log); l.rotation.z = Math.PI / 2; l.position.set(0, 0.2 + i * 0.4, 2.78); c.add(l); }
-    for (const s of [-1, 1]) {
-      const r = new THREE.Mesh(new THREE.BoxGeometry(8, 0.25, 3.7), mat('#5a3e2a')); r.position.set(0, 4.05, s * 1.55); r.rotation.x = s * 0.62; c.add(r);
-      const rs = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.3, 3.7), snowM); rs.position.set(0, 4.3, s * 1.62); rs.rotation.x = s * 0.62; c.add(rs);
+    const replacement=alpine('chalet');
+    if(replacement) {
+      c.add(replacement);
+    } else {
+      const log = mat('#7a5232', { roughness: 0.9 }), snowM = mat('#f4f7fb', { roughness: 0.9 });
+      const walls = new THREE.Mesh(new THREE.BoxGeometry(7, 3.2, 5.5), log); walls.position.y = 1.6; c.add(walls);
+      for (let i = 0; i < 8; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 7.3, 8), log); l.rotation.z = Math.PI / 2; l.position.set(0, 0.2 + i * 0.4, 2.78); c.add(l); }
+      for (const s of [-1, 1]) {
+        const r = new THREE.Mesh(new THREE.BoxGeometry(8, 0.25, 3.7), mat('#5a3e2a')); r.position.set(0, 4.05, s * 1.55); r.rotation.x = s * 0.62; c.add(r);
+        const rs = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.3, 3.7), snowM); rs.position.set(0, 4.3, s * 1.62); rs.rotation.x = s * 0.62; c.add(rs);
+      }
+      const gable = new THREE.Shape([new THREE.Vector2(-2.75, 0), new THREE.Vector2(2.75, 0), new THREE.Vector2(0, 2.0)]);
+      for (const s of [-1, 1]) { const gg = new THREE.Mesh(new THREE.ShapeGeometry(gable), log); gg.rotation.y = Math.PI / 2 * s; gg.position.set(s * 3.5, 3.2, 0); c.add(gg); }
+      const winM = new THREE.MeshStandardMaterial({ color: '#ffd890', emissive: '#ffb050', emissiveIntensity: 1.1 });
+      for (const x of [-2, 2]) { const w = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.05), winM); w.position.set(x, 1.8, 2.97); c.add(w); }
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 0.06), mat('#4a3020')); door.position.set(0, 1.0, 2.98); c.add(door);
+      const ch = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2, 0.7), mat('#8a867e', { roughness: 1 })); ch.position.set(2.2, 4.8, -1); c.add(ch);
+      const chs = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.8), snowM); chs.position.set(2.2, 5.85, -1); c.add(chs);
     }
-    const gable = new THREE.Shape([new THREE.Vector2(-2.75, 0), new THREE.Vector2(2.75, 0), new THREE.Vector2(0, 2.0)]);
-    for (const s of [-1, 1]) { const gg = new THREE.Mesh(new THREE.ShapeGeometry(gable), log); gg.rotation.y = Math.PI / 2 * s; gg.position.set(s * 3.5, 3.2, 0); c.add(gg); }
-    const winM = new THREE.MeshStandardMaterial({ color: '#ffd890', emissive: '#ffb050', emissiveIntensity: 1.1 });
-    for (const x of [-2, 2]) { const w = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.05), winM); w.position.set(x, 1.8, 2.97); c.add(w); }
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 0.06), mat('#4a3020')); door.position.set(0, 1.0, 2.98); c.add(door);
-    const ch = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2, 0.7), mat('#8a867e', { roughness: 1 })); ch.position.set(2.2, 4.8, -1); c.add(ch);
-    const chs = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.8), snowM); chs.position.set(2.2, 5.85, -1); c.add(chs);
     const sign = makeTextSprite('☕ Slēpotāju namiņš', { fontSize: 40, bg: 'rgba(120,70,30,0.85)' }); sign.position.y = 6.6; c.add(sign);
     g.add(c);
     this.addCollider(CABIN.x, CABIN.z, 4.2);
@@ -848,7 +983,11 @@ export class WinterZone {
     this.snowfall.geometry.setDrawRange(0, Math.round(this.snowfall.userData.count * (game.Q && game.Q.grass === 0 ? 0.35 : game.Q && game.Q.grass < 1 ? 0.6 : 1)));
     // migla sabiezē sniegputenī
     const fog = game.stage.fog, Q = game.Q;
-    if (Q) { fog.near = Q.fog[0] * (1 - 0.55 * amt); fog.far = Q.fog[1] * (1 - 0.5 * amt); }
+    if (Q) { fog.near = Q.fog[0] * (.66 - .4 * amt); fog.far = Q.fog[1] * (.82 - .38 * amt); }
+    this.weather(game,t,amt);
+    this.tracks(game.me);
+    this.trees.view=this.treesLo.minView=Q.treeNear;
+    if(this.edges) this.edges.view=Q.cheap?58:93;
     this.amount = amt;
     if (Q) this.viewFar = Q.far;
   }
@@ -857,7 +996,7 @@ export class WinterZone {
     if (this.group.parent) this.group.parent.remove(this.group);
     // NPC slēpotāju materiāli/ģeometrijas ir kopīgi ar spēlētāju tēliem — tos neizmetam
     for (const s of this.skiers || []) s.av.root.removeFromParent();
-    disposeTree(this.group, [treeMat(), chairMaterial(), roadMaterial()]); // sniega materiāls un faktūra tiek izmesti (nākamreiz ielādēs no jauna)
+    disposeTree(this.group, [treeMat(), chairMaterial(), alpine('a')?.material, roadMaterial()]); // sniega materiāls un faktūra tiek izmesti (nākamreiz ielādēs no jauna)
   }
 }
 

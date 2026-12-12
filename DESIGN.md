@@ -4,6 +4,46 @@
 
 This document records what shipped, why it looks this way, and how to reproduce it. The [player guide](README.md) and [release notes](CHANGELOG.md) are in Latvian. The [model guide](tools/garden.md) covers export formats and file regeneration. Android has a separate implementation on `godot-android` with its own version numbers.
 
+## Web 2.6.0 · Winter country
+
+Follow the north road from the garden to the Christmas plaza. The ski lift runs from the valley to the summit. The chalet is east of the lift and the snowball arena is west of the plaza.
+
+| Ski chalet | Christmas plaza |
+|---|---|
+| ![Chalet and frosted spruces](docs/winter/high-chalet.jpg) | ![Tree, lights and snowmen](docs/winter/high-plaza.jpg) |
+| **Valley station** | **Summit** |
+| ![Ski rack and timber shelter](docs/winter/high-lift.jpg) | ![Moving chair and summit station](docs/winter/high-summit.jpg) |
+| **Snowmobile** | **Snowball arena** |
+| ![Two-seat tracked snowmobile](docs/winter/high-sled.jpg) | ![Block walls and targets](docs/winter/high-arena.jpg) |
+
+The [Blender file](tools/winter.blend) contains 18 model entries. Four are near and distant versions of two spruce shapes. The remaining entries cover the chalet, both lift stations, the chair, snowmobile, ski rack, two snowmen, arena wall, sleigh, lantern, rail, rose hips and snow-covered rocks. The existing reindeer, car and bus shelters use the previous Blender work. The piste, cables, towers, signs, gifts, ornaments and some small props are still built in Three.js.
+
+### Materials and performance
+
+[Blender Python](tools/winter.py) generates geometry, materials, UVs and vertex occlusion with [shared mesh helpers](tools/blender_mesh.py). Folded branches sample a transparent WebP painted by [spruce.py](tools/spruce.py). The [panorama generator](tools/alpine_sky.py) projects multiple bands of snowy relief into a cylindrical horizon. The game uses cloud sprites, drifting chimney smoke, animated snowfall, fog, and a lower warm sun. It does not ray march clouds. A terrain mask adds contact shading under trees and buildings even when live shadows are disabled. The road uses a tread texture and the piste has groomed grooves. A reusable buffer records the last 144 ski-track sections.
+
+The winter mesh pack, ridge panorama and spruce texture total 891,887 bytes. The browser requests the pack on winter entry. A slow or failed download leaves the existing builders available. The scene uses instancing for trees, ground cover and 28 lift chairs. The game's automatic graphics setting determines tree detail distance, fog range, flake budget and shadows. Inspect the [lowest preset](docs/winter/lowest-lift.jpg) for the appearance without real-time shadows.
+
+### Rebuild and verify
+
+Run from the web repository root with Pillow, Blender 5.3.1 and Blender's bundled NumPy.
+
+```sh
+python3 tools/spruce.py
+blender -b --factory-startup --python-exit-code 1 -P tools/alpine_sky.py
+blender -b --factory-startup --python-exit-code 1 -P tools/winter.py
+```
+
+With a local server, playwright-core, Chromium and an existing capture directory, run the following commands.
+
+```sh
+export URL=http://127.0.0.1:8801/ CHROME=/path/to/chrome SHOTS=/tmp
+LEVEL=lowest node tools/tests/winter.mjs
+LEVEL=high node tools/tests/winter.mjs
+```
+
+The test seeds a winter save position in an isolated browser, checks the model set and snowmobile, rides the lift, verifies the skiing handoff, creates tracks and checks a target hit. Captures use fixed cameras, a light-weather setting, and the direct scene render with flakes hidden for visibility. They exclude the HUD and post-processing. The 540 × 304 touch viewport and SwiftShader exercise browser behavior. Physical phone performance and multiplayer sessions remain unmeasured.
+
 ## Web 2.5.0 · Eight replacement models
 
 ![Greenhouse and fieldstone path in the running garden on the lowest preset](docs/village/garden.jpg)

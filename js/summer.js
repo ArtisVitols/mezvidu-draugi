@@ -1,8 +1,8 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
-import { VERSION } from './version.js?v=2.5.0';
-import { mulberry32 } from './noise.js?v=2.5.0';
-import { windTime } from './util.js?v=2.5.0';
+import { VERSION } from './version.js?v=2.6.0';
+import { mulberry32 } from './noise.js?v=2.6.0';
+import { windTime } from './util.js?v=2.6.0';
 
 export const gardenSun=new T.Vector3(.39,.49,.78).normalize();
 const url = file => 'assets/garden/' + file + '?v=' + VERSION;

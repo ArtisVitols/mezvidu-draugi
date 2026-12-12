@@ -4,7 +4,7 @@ Kopīga 3D piedzīvojumu spēle telefona pārlūkam līdz 4 draugiem. Viss latvi
 
 ▶️ **Spēlēt:** https://artisvitols.github.io/mezvidu-draugi/
 
-Pašreizējā versija: **2.5.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
+Pašreizējā versija: **2.6.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
 
 [Grafikas izstrādes žurnāls un dizaina vadlīnijas (angļu valodā)](DESIGN.md)
 
@@ -88,7 +88,7 @@ Telefonā sadaļā **Iestatījumi → Grafika** izvēlies **Auto**, lai spēle p
   Taka nav visur vienāda — posmi ar savu mežu: 🌳 jauktais mežs, 🌿 bērzu birzs, 🌲 egļu biezoknis, 🌳 veco ozolu birzs, 🐸 purvs ar koka laipu un ūdens acīm, 🦫 bebru strauts (līkumo kā čūska, ar niedrēm, ūdensrozēm un bebru mītni), 🌲 priežu sils ar viršiem un 🏖️ jūrmala. Kalnos — ⛰️ klinšu tunelis ar laternām.
   🚧 Uz takas ir šķēršļi — 🌲 nogāzti koki, 🪨 akmeņu nogruvums tuneļa priekšā, 🌿 ērkšķu biezoknis. Lai tiktu tālāk, tie jānovāc kopā: stāvi pie šķēršļa un spied dzelteno pogu (🪓 zāģēt, ⛏️ skaldīt, ✂️ griezt) — sitieni saskaitās visiem. Sākot piedzīvojumu no jauna, šķēršļi atkal ir vietā.
   🐸 Mežā dzīvo dzīvnieki: vardes kurkst un lec ūdenī, pīles peld pa strautu, zaķi un stirnas ganās (un aizbēg, ja pienāc tuvu), stārķi brien pa purvu, pļavās lido tauriņi.
-- ❄️ **Ziemas zeme** (uz ziemeļiem): sniegs, sniegputenis, sniegotas eglītes, Ziemassvētku egle, sniegavīri un ziemeļbrieži.
+- ❄️ **Ziemas zeme** (uz ziemeļiem): sniegs, sniegputenis, sniegotas egles, guļbaļķu namiņš, Ziemassvētku egle, sniegavīri un ziemeļbrieži.
   Tēlam automātiski ir ziemas cepure, dūraiņi un plīvojoša šalle.
   - ⛷️ Liels slēpošanas kalns (~157 m augsts, ~330 m garš nobrauciens): brauc ar krēslu pacēlāju augšā un slēpo lejā (kursorsvira — stūrēt, uz leju — bremzēt, ⤒ — lēkt). Slēpot var visi kopā, un trasē slalomā brauc arī citi slēpotāji — zaķis, lapsa, kaķis un suns.
   - ❄️ Sniega piku kauja: laukumā ar sniega vaļņiem met pikas draugiem vai sniegavīru mērķiem (dzeltenā poga „Mest piku”).
