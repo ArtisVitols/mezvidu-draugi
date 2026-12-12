@@ -1,5 +1,7 @@
 # Mežvidu sētas modeļi
 
+[Grafikas izstrādes žurnāls (angļu valodā)](../DESIGN.md)
+
 No repozitorija saknes ar Python 3.11
 
 ```sh

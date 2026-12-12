@@ -6,6 +6,8 @@ Kopīga 3D piedzīvojumu spēle telefona pārlūkam līdz 4 draugiem. Viss latvi
 
 Pašreizējā versija: **2.2.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
 
+[Grafikas izstrādes žurnāls un dizaina vadlīnijas (angļu valodā)](DESIGN.md)
+
 ## Kā spēlēt
 1. Atver spēles saiti telefonā (vislabāk guļus).
 2. Ieraksti vārdu un izvēlies dzīvnieku (lācis, lapsa, zaķis, kaķis, cūciņa, suns, varde, pīle) un krāsas.
