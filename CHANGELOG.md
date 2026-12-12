@@ -1,5 +1,8 @@
 # Izmaiņu žurnāls
 
+## 2.1.0 — 2026-12-12
+- Sētas alejās tagad aug bērzi un ozoli ar sazarotiem stumbriem un vējā kustīgām lapām. Puķu dobēs redzami atsevišķi kāti un lapas.
+
 ## 2.0.0 — 2026-12-12
 - Pārlūka spēles centrālajā zemē pārveidotas dārza mājiņas, uzstādītas laternas un divas vējdzirnavas ar kustīgiem spārniem.
 - Vējā kustas zāles stiebri un lapas. Virs pļavas lidinās tauriņi un bites, krīt ziedlapiņas un gaisā viz ziedputekšņi.

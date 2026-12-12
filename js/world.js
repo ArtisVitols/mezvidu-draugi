@@ -1,15 +1,15 @@
-import { village, gardenGround, blades, summerClouds, gardenLife } from './summer.js?v=2.0.0';
-import { plantBorders } from './bloom.js?v=2.0.0';
+import { village, gardenGround, blades, summerClouds, gardenLife } from './summer.js?v=2.1.0';
+import { plantBorders } from './bloom.js?v=2.1.0';
 import * as THREE from 'three';
-import { makeNoise2D, mulberry32 } from './noise.js?v=2.0.0';
-import { MUSHROOMS } from './data.js?v=2.0.0';
+import { makeNoise2D, mulberry32 } from './noise.js?v=2.1.0';
+import { MUSHROOMS } from './data.js?v=2.1.0';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat, smoothstep, lerp, makeTextSprite, makeSignBoard, signWood, canvasTexture, natureMaterial, leafTexture, spruceTexture, pineTexture, grassTexture, noiseTexture, windTime } from './util.js?v=2.0.0';
-import { optimizeRig, flattenStatic } from './characters.js?v=2.0.0';
-import { ZONE_HALF, ZONES, DIRS, GROUND_Y, sqDist, clampSquare, buildBorderPosts, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, ROAD_HW, FOREST, neighbour, openSides, buildTerrainFence } from './zones.js?v=2.0.0';
-import { buildGardenHouse, buildGreenhouse, buildGateArch, buildFingerpost, buildRoadSign, HOUSE } from './farmyard.js?v=2.0.0';
-import { findPlaces, placeHeight, inPlace, buildPlaces, updatePlaces, placeBerries } from './places.js?v=2.0.0';
-import { raceFrame, yardWeight, inRaceYard, inLot, buildBarriers, buildStartPad, buildRaceYard, ROAD_END } from './racetrack.js?v=2.0.0';
+import { mat, smoothstep, lerp, makeTextSprite, makeSignBoard, signWood, canvasTexture, natureMaterial, leafTexture, spruceTexture, pineTexture, grassTexture, noiseTexture, windTime } from './util.js?v=2.1.0';
+import { optimizeRig, flattenStatic } from './characters.js?v=2.1.0';
+import { ZONE_HALF, ZONES, DIRS, GROUND_Y, sqDist, clampSquare, buildBorderPosts, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, ROAD_HW, FOREST, neighbour, openSides, buildTerrainFence } from './zones.js?v=2.1.0';
+import { buildGardenHouse, buildGreenhouse, buildGateArch, buildFingerpost, buildRoadSign, HOUSE } from './farmyard.js?v=2.1.0';
+import { findPlaces, placeHeight, inPlace, buildPlaces, updatePlaces, placeBerries } from './places.js?v=2.1.0';
+import { raceFrame, yardWeight, inRaceYard, inLot, buildBarriers, buildStartPad, buildRaceYard, ROAD_END } from './racetrack.js?v=2.1.0';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 

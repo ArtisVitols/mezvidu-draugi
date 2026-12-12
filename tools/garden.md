@@ -13,3 +13,9 @@ Skripts veido Blender ainu bez grafiskā loga. Katrai skaldnei UV ass seko garā
 `cloud.webp` glabā tilpuma blīvuma un apgaismojuma projekciju. `grain.webp` un `moss.webp` ir atkārtojamas koka un sūnu faktūras.
 
 Pēc izmaiņām palaist `tools/tests/garden.mjs` ar `LEVEL=lowest` un `LEVEL=high`. Norādot `SHOTS` ar esošas mapes ceļu, tests saglabā skatus no krustojuma, vārtiem, mājiņas un dzirnavām.
+
+## Alejas
+
+`tools/orchard.blend` satur rediģējamos bērza un ozola modeļus ar iekļautām faktūrām. Spēle katram kokam izmanto stumbra un lapotnes ģeometriju no `assets/garden/orchard.glb`. Koku izvietojumu nosaka `js/bloom.js`. Eksportējot pēc manuālas rediģēšanas, saglabā objektu nosaukumus BirchWood, BirchLeaves, OakWood, OakLeaves un viena koka abām daļām kopīgu lokālo sākumpunktu. Eksporta formāts ir glTF Binary (.glb).
+
+`tools/orchard.py` no jauna ģenerē abus failus, aizstājot manuālos labojumus. Tam vajadzīga tā pati Python vide kā `tools/garden.py`.

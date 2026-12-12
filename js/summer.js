@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { VERSION } from './version.js?v=2.0.0';
-import { mulberry32 } from './noise.js?v=2.0.0';
-import { windTime } from './util.js?v=2.0.0';
+import { VERSION } from './version.js?v=2.1.0';
+import { mulberry32 } from './noise.js?v=2.1.0';
+import { windTime } from './util.js?v=2.1.0';
 
 const url = file => 'assets/garden/' + file + '?v=' + VERSION;
 function texture(file) {

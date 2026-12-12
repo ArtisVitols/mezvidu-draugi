@@ -44,6 +44,8 @@ try {
     const raised=soil.attributes.position.getY(6)>soil.attributes.position.getY(0);
     const wet=soil.attributes.color.getX(45)<soil.attributes.color.getX(0);
     g.buildSoil(0,null);
+    const trees=['BirchWood','BirchLeaves','OakWood','OakLeaves'].map(name=>w.group.getObjectByName(name));
+    if (!trees.every(m=>m?.isInstancedMesh && m.count>0) || trees[1].count+trees[3].count!==80) throw Error('Trūkst alejas koku');
     const pos=g.me.pos.clone(), rotor=w.rotors[0], angle=rotor.rotation.x;
     g.me.pos.set(house.x,house.y0,house.z);
     g.updateYardHouses();
