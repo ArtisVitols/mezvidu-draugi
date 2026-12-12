@@ -1,10 +1,10 @@
 # Mežvidu Draugi • Web graphics design log
 
-**Baseline** [Web 2.2.0](https://github.com/ArtisVitols/mezvidu-draugi/commit/dd496b58dc1848f3fcb84afa5085164d4adebb2e) · 12 December 2026 · `main` · central garden, Mežvidu sēta (`FARM`, zone `c`)
+**Baseline** [Web 2.3.0](https://github.com/ArtisVitols/mezvidu-draugi/commit/841b5f0ee46d3a4522bdcb2c98beb66720bc42e1) · 12 December 2026 · `main` · central garden, Mežvidu sēta (`FARM`, zone `c`)
 
 This document records what shipped, why it looks this way, and how to reproduce it. The [player guide](README.md) and [release notes](CHANGELOG.md) are in Latvian. The [model guide](tools/garden.md) covers export formats and file regeneration. Android has a separate implementation on `godot-android` with its own version numbers.
 
-## The same cottage through four releases
+## The same cottage through five releases
 
 | 1.49.0 · Original web scene | 2.0.0 · First Blender exterior details |
 |---|---|
@@ -12,7 +12,13 @@ This document records what shipped, why it looks this way, and how to reproduce 
 | **2.1.0 · Birch and oak avenue** | **2.2.0 · Timber cottage and meadow** |
 | ![Red cottage with branching trees](docs/garden/history/2.1.0-house.jpg) | ![Timber cottage with a tiled porch, daisies and lupines](docs/garden/history/2.2.0-house.jpg) |
 
-These are in-game captures from the same camera position. Presets and lighting vary between releases. Use them to judge shape, layout and materials. For a controlled comparison, run the same preset on both versions. See also the [crossroads](docs/garden/high-start.jpg) and [garden gate](docs/garden/high-gate.jpg).
+**2.3.0 · Dormers, window boxes and afternoon light**
+
+![Timber cottage with a dormer, red flowers and fieldstone path](docs/garden/history/2.3.0-house.jpg)
+
+[Inspect the porch close up](docs/garden/high-porch.jpg) to see the glazing, handles, lamp and planters.
+
+The five cottage views above are in-game captures from the same camera position. Presets and lighting vary between releases. Use them to judge shape, layout and materials. For a controlled comparison, run the same preset on both versions. See also the [crossroads](docs/garden/high-start.jpg) and [garden gate](docs/garden/high-gate.jpg).
 
 ## Visual direction
 
@@ -35,9 +41,11 @@ Values below are authoring inputs. Texture colour, baked shading, sun direction 
 | Clay and iron | `#96432b` to `#b96542`, `#323837` | Stagger roof colour and keep gutters darker |
 | Foundation | `#665f57` to `#a0937f` | Vary masonry size and tone across courses |
 | Meadow | `#385b23`, `#829546`, `#fff7dc`, `#7566be` | Cool and warm greens, pale daisies, violet lupines |
-| Sun and haze | `#ffe0b9` at 3.93, fog `#c3d1d1` | Warm direct light and cooler distant silhouettes |
+| Sun and haze | `#ffdbab` at 4.25, fog `#d2d2c8` | Warm direct light and cooler distant silhouettes |
 
 The cottage uses roughness 0.84 and the trees use 1.0. The windows simulate reflected light in the material shader. They do not render a second view of the world.
+
+The homestead atlas reserves a neutral strip for glass. Blender V = 0.982 becomes V = 0.018 in glTF. The shader uses V below 0.038, then distinguishes the warm pendant from cooler panes by vertex colour. Glass uses roughness 0.115. Review this mask if the atlas or export orientation changes.
 
 ## Release and tool history
 
@@ -48,6 +56,7 @@ The cottage uses roughness 0.84 and the trees use 1.0. The windows simulate refl
 | 2026-12-12 | [2.0.0](https://github.com/ArtisVitols/mezvidu-draugi/commit/eef8260) | Used Blender's Python engine for cottage additions, windmills, sails and lamps. Added animated blades, insects, petals, shaded cloud sprites, ground blending and raised watered beds. Moved a lantern after a camera test. |
 | 2026-12-12 | [2.1.0](https://github.com/ArtisVitols/mezvidu-draugi/commit/0dace51) | Replaced 80 ornamental trees with birch and oak instances. Built them with Python and Blender 4.3, then opened and rendered the packed file with installed Blender 5.3.1. |
 | 2026-12-12 | [2.2.0](https://github.com/ArtisVitols/mezvidu-draugi/commit/dd496b5) | Used Linux Blender 5.3.1 to build the complete exterior and meadow clump. A Cycles preview revealed gaps at the roof ridge and floor. Browser tests led to brighter shaded windows and porch, a timber trellis, revised paths and ground shade. |
+| 2026-12-12 | [2.3.0](https://github.com/ArtisVitols/mezvidu-draugi/commit/841b5f0ee46d3a4522bdcb2c98beb66720bc42e1) | Blender 5.3.1 and Cycles previews guided dormer placement, roof ribs, flower boxes, the pendant and separate glazing. A close-up revealed reversed flower normals. The final model faces petals toward the porch camera. Three.js uses a shared sun direction for garden lighting and projected shade. |
 
 **Engine decision.** Keep Three.js for the web game. Replacing the models solved the unwanted tree silhouettes while preserving the garden layout, networked interactions and saves. No competing engine has been benchmarked for this scene. Revisit this decision if a repeatable device profile shows a bottleneck that asset, shader or rendering changes cannot resolve.
 
@@ -76,12 +85,12 @@ Open the editable sources with `blender tools/homestead.blend` or `blender tools
 1. [index.html](index.html) loads native ES modules and Three.js r160. [game.js](js/game.js) creates the camera, renderer, sky, sun and fog. [gfx.js](js/gfx.js) handles HDR environment lighting, terrain texture arrays and post-processing.
 2. [world.js](js/world.js) builds the terrain, roads, fences, buildings, height samples and collision data. [summer.js](js/summer.js) reads compressed assets, installs the cottage mesh, animates mill sails and renders butterflies, bees, pollen and petals. Clouds use a baked image on moving sprites.
 3. [bloom.js](js/bloom.js) places trees, flower beds, stepping stones and contact shadows. [util.js](js/util.js) supplies shared wind animation. The game reuses four tree meshes for 80 trees. Leaf opacity is cut out of textured geometry. Grass uses nine triangular blades per clump, with density reduced over paths and planted tiles.
-4. [summer.js](js/summer.js) blends soil, grass and moss. A 1024 × 1024 canvas stores approximate shade from buildings and trees for roads, terrain and grass. This is separate from the baked model occlusion and real-time sun shadow map. [game.js](js/game.js) follows the player with the shadow camera.
+4. [summer.js](js/summer.js) blends soil, grass and moss. A 1024 × 1024 canvas stores approximate shade from buildings, fences and trees for roads, terrain and grass. This is separate from the baked model occlusion and real-time sun shadow map. [game.js](js/game.js) follows the player with the shadow camera.
 5. [farm.js](js/farm.js) controls wet soil, growth, grass removal and the house cutaway. [quality.js](js/quality.js) changes resolution, detail, materials and shadow settings at runtime. Keep house entry, harvesting and plot geometry independent of graphics quality.
 
 ## Phone performance and checks
 
-The following settings describe web 2.2.0. Pixel ratio is capped by the device. Grass counts are submitted instances before shader thinning.
+The following settings describe web 2.3.0. Pixel ratio is capped by the device. Grass counts are submitted instances before shader thinning.
 
 | Preset | Pixel ratio cap | Dynamic shadows | Garden grass clumps | Photo terrain | Post-processing |
 |---|---:|---|---:|---|---|
@@ -92,7 +101,7 @@ The following settings describe web 2.2.0. Pixel ratio is capped by the device. 
 
 Auto samples approximately three-second windows. Below 27 FPS it reduces quality. Two consecutive windows at 50 FPS or above can trigger an upgrade. A trial below 40 FPS rolls back. The lowest setting can scale resolution down to 85%.
 
-**Measured asset baseline.** The six files in `assets/garden/` total 728,417 bytes on disk, including 351,673 bytes for the compressed cottage and meadow. Shared textures, sound, scripts, runtime GPU memory and network overhead are outside this figure. Check changes with `wc -c assets/garden/*`.
+**Measured asset baseline.** The six files in `assets/garden/` total 798,978 bytes on disk, including 422,234 bytes for the compressed cottage and meadow. The 2.3.0 update adds 70,561 bytes over 2.2.0. The stone instances reuse an existing rock texture. Shared textures, sound, scripts, runtime GPU memory and network overhead are outside this figure. Check changes with `wc -c assets/garden/*`.
 
 **Proposed device targets.** Aim for 30 FPS on budget phones, 45–60 FPS on mid-range phones and 60 FPS on flagship phones. These are unverified goals. Record phone model, browser version, preset, frame times, draw calls, triangle count and sustained performance after ten minutes of play before making device claims.
 
@@ -112,7 +121,7 @@ LEVEL=lowest node tools/tests/garden.mjs
 LEVEL=high node tools/tests/garden.mjs
 ```
 
-Both presets passed for 2.2.0. The test checks four cottages, interior visibility, 80 trees, meadow geometry, two mills, sail rotation, grass and raised wet soil. Inspect the crossroads, gate, cottage and mill captures manually. The test renders the scene directly, so the captures do not cover the full post-processing chain, HUD, extended multiplayer sessions or physical phone performance.
+Both presets passed for 2.3.0. The test checks four cottages, interior visibility, 80 trees, meadow geometry, two mills, sail rotation, grass and raised wet soil. Inspect the crossroads, gate, cottage, porch and mill captures manually. Check the sun direction against the fence shadows on both presets. The test renders the scene directly, so the captures do not cover the full post-processing chain, HUD, extended multiplayer sessions or physical phone performance.
 
 ## Proposed next work
 

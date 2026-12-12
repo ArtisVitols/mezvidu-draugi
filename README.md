@@ -4,7 +4,7 @@ Kopīga 3D piedzīvojumu spēle telefona pārlūkam līdz 4 draugiem. Viss latvi
 
 ▶️ **Spēlēt:** https://artisvitols.github.io/mezvidu-draugi/
 
-Pašreizējā versija: **2.2.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
+Pašreizējā versija: **2.3.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
 
 [Grafikas izstrādes žurnāls un dizaina vadlīnijas (angļu valodā)](DESIGN.md)
 
@@ -31,9 +31,9 @@ Datorā: WASD / bultiņas, atstarpe, E, peles vilkšana.
 ## Jaunā Mežvidu sēta
 ![Dārza mājiņa un vējdzirnavas](docs/garden/high-house.jpg)
 
-[Skats no krustojuma](docs/garden/high-start.jpg) · [Dārza vārti](docs/garden/high-gate.jpg)
+[Skats no krustojuma](docs/garden/high-start.jpg) · [Dārza vārti](docs/garden/high-gate.jpg) · [Mājiņas lievenis](docs/garden/high-porch.jpg)
 
-Pie krustojuma meklē laternas un tālumā vējdzirnavu spārnus. Gar žogiem aug bērzi un ozoli, pļavā zied pīpenes un lupīnas, virs zāles lidinās tauriņi, bet no dārza uz mājiņu ved iemīta taciņa. Uzartā zemē redzamas vagas. Aplaistītās dobes ir tumšākas.
+Pie mājiņu logiem zied puķes, virs lieveņa deg lukturis, un līdz durvīm ved laukakmeņu taka. Pie krustojuma meklē laternas un tālumā vējdzirnavu spārnus. Gar žogiem aug bērzi un ozoli, pļavā zied pīpenes un lupīnas, virs zāles lidinās tauriņi, bet no dārza uz mājiņu ved iemīta taciņa. Uzartā zemē redzamas vagas. Aplaistītās dobes ir tumšākas.
 
 Telefonā sadaļā **Iestatījumi → Grafika** izvēlies **Auto**, lai spēle pielāgotos ierīces ātrumam. **Augsta** rāda vairāk zāles un detalizētākas ēnas. **Viszemākā** izslēdz dinamiskās ēnas. Savu iepriekšējo spēli vari turpināt.
 
