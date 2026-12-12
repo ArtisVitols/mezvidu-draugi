@@ -1,10 +1,10 @@
 // Ziedošā sēta. Kopīga ģeometrija visām alejām, dobēm un mīkstajām ēnām.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { VERSION } from './version.js?v=2.4.0';
+import { VERSION } from './version.js?v=2.5.0';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32 } from './noise.js?v=2.4.0';
-import { canvasTexture, natureMaterial } from './util.js?v=2.4.0';
+import { mulberry32 } from './noise.js?v=2.5.0';
+import { canvasTexture, natureMaterial } from './util.js?v=2.5.0';
 
 function model() {
   const parts = [];
@@ -164,10 +164,17 @@ export function plantBorders(world, rotate) {
     }
     for (const s of [-1,1]) {
       for (let i=0;i<5;i++) bed(pt(-74.6+i*1.3,-22+s*2.7));
-      for (let i=0;i<4;i++) bed(pt(-74+i*1.4,-49+s*5.6));
+      for (const dx of (s>0 ? [-3.1,-1.96,1.96,3.1] : [-2,-.6,.8,2.2])) {
+        bed(pt(-72+dx,-49+s*5.72),s>0 ? .79 : 1);
+      }
     }
     for (let i=0;i<4;i++) stones.push([...pt(-66.86+i*.87,-22+.16*Math.sin(i)),random()*6,.47,.09,.48,.022]);
     shade.push([...pt(-72,-22),slot*Math.PI/2,12,1,9,.028]);
+    // No siltumnīcas durvīm līdz takai, ārpus puķu dobēm.
+    for (let i=0;i<8;i++) {
+      const x=-72+Math.max(0,i-1)*.86;
+      stones.push([...pt(x,-43.32+Math.min(i,2)*.49),i*.76,.49,.08,.51,.025]);
+    }
     shade.push([...pt(-72,-49),slot*Math.PI/2,11,1,17,.028]);
   }
   world.orchardReady=plantTrees(batch,birches,oaks).catch(e=>console.warn('Alejas koki nav pieejami',e));

@@ -4,6 +4,45 @@
 
 This document records what shipped, why it looks this way, and how to reproduce it. The [player guide](README.md) and [release notes](CHANGELOG.md) are in Latvian. The [model guide](tools/garden.md) covers export formats and file regeneration. Android has a separate implementation on `godot-android` with its own version numbers.
 
+## Web 2.5.0 · Eight replacement models
+
+![Greenhouse and fieldstone path in the running garden on the lowest preset](docs/village/garden.jpg)
+
+The garden has four new greenhouses with open sliding doors. Flower beds flank the entrance and a fieldstone path leads back to the main track. Look through the front to see the paved path between the tomato beds. The shelter uses a raised bus symbol that works without an emoji font. The utility car has a four-seat interior, a windscreen, steering and treaded tyres. The roe deer and reindeer use different proportions and coats. Three berry plants have separate branches and harvestable fruit.
+
+| Garden greenhouse | Timber bus shelter |
+|---|---|
+| ![Glazing and staked tomatoes](docs/village/greenhouse.png) | ![Metal roof and bench](docs/village/stop.png) |
+| **Four-seat car** | **Reindeer and roe deer** |
+| ![Car with wheels turned](docs/village/car.png) | ![Two adult deer](docs/village/deer.png) |
+| **Bilberry, raspberry and cranberry** | **The same bushes after picking** |
+| ![Berry clusters](docs/village/berries.png) | ![Bare stems and leaves](docs/village/picked.png) |
+
+These are Chromium captures of the actual Three.js builders under a neutral inspection light. See also the [front elevation](docs/village/doors.png).
+
+### How the models reach the game
+
+The [Blender 5.3.1 generator](tools/village.py) constructs new meshes from cross sections, rods, bevelled panels and folded leaves. It writes the [Blender scene](tools/village.blend) for inspection and exports joint-local positions, split normals, material parameters, triangle indices and vertex occlusion to a 613,578-byte gzip file. The Python script is the source for regeneration. The Blender file shows the parts in their rest pose. Animation lives in Three.js.
+
+The web loader assigns mesh groups to the original joints, including four rotating wheels and two steering pivots. The body colour uses the player's paint. The shader uses per-surface roughness and metalness with the shared detail texture. Glass has a separate transparent pass. Berry clusters retain the group name used by the harvest system. Existing collision segments, seat locations and map coordinates remain unchanged.
+
+On slow connections the previous models remain available. Objects created before the pack arrives keep their fallback until rebuilt. Baby pets, playable characters, other vehicles and other structures keep their earlier models. This release adds detail to the selected objects and retains the game's stylized proportions in other areas.
+
+### Reproduce
+
+Run the generator from the repository root. Start a local server on port 8798 in another shell. The browser scripts require playwright-core, Chromium and an existing output directory.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/village.py
+export URL=http://127.0.0.1:8798/ CHROME=/path/to/chrome SHOTS=/tmp
+node tools/tests/village.mjs
+node tools/tests/catalogue.mjs
+LEVEL=lowest node tools/tests/garden.mjs
+LEVEL=high node tools/tests/garden.mjs
+```
+
+The village test checks model selection, indices, joint references, the doorway and fruit visibility. The catalogue test blocks the replacement download to exercise fallback geometry. The garden test checks all four greenhouses and the bus shelters in the running game. Software rendering does not measure phone frame rates.
+
 ## Web 2.4.0 · Shared object library
 
 ![Fox, bear, cat and hare in the browser model test](docs/garden/2.4-animals.png)

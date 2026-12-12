@@ -2,10 +2,10 @@
 // Dzīvo ap spēlētāju (katram savi, nav tīklā): parādās nejaušās piemērotās vietās 10–90 m attālumā, pazūd, kad aizej tālu.
 // Vardes lec un kurkst, ielec ūdenī; pīles peld pa strautu; zaķi un stirnas ganās un aizbēg; stārķi brien pa purvu; tauriņi lido pļavās.
 import * as THREE from 'three';
-import * as A from './assets.js?v=2.4.0';
-import { WATER_Y } from './world.js?v=2.4.0';
-import { canvasTexture } from './util.js?v=2.4.0';
-import { sfx } from './ui.js?v=2.4.0';
+import * as A from './assets.js?v=2.5.0';
+import { WATER_Y } from './world.js?v=2.5.0';
+import { canvasTexture } from './util.js?v=2.5.0';
+import { sfx } from './ui.js?v=2.5.0';
 
 const TAU = Math.PI * 2;
 // n — cik vienlaikus, near/far — kur parādās (m no spēlētāja), out — kur pazūd
@@ -18,7 +18,7 @@ const KINDS = {
   taurenis: { n: 12, near: 4, far: 30, out: 42 },
 };
 
-import { geoCache, frogGeo, duckGeo } from './field.js?v=2.4.0';
+import { geoCache, frogGeo, duckGeo } from './field.js?v=2.5.0';
 // tauriņa spārns (vienā pusē, pie ķermeņa x 0)
 let wingT = null;
 const wingGeo = () => {

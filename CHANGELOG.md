@@ -1,5 +1,10 @@
 # Izmaiņu žurnāls
 
+## 2.5.0 — 2026-12-12
+- Sētā ir jaunas stikla siltumnīcas ar bīdāmām durvīm, ķieģeļu pamatiem un tomātu dobēm. Autobusu pieturās ir koka nojumes un soliņi.
+- Četrvietīgajai mašīnai ir pārveidota virsbūve, salons un riepas.
+- Stirnām un ziemeļbriežiem izveidoti jauni modeļi. Mellenēm, avenēm un dzērvenēm tagad atšķiras lapas, zari un ogu ķekari.
+
 ## 2.4.0 — 2026-12-12
 - Dzīvniekiem pārveidotas acis un kājas. Kažokā un lapotnē redzamas smalkākas detaļas.
 - Kopīgā 3D kataloga modeļiem Blender vidē aprēķinātas ēnas. Koka, auduma un raupjām virsmām pievienotas faktūras.

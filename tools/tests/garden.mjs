@@ -20,7 +20,7 @@ try {
   await page.fill('#in-name','Anna');
   for(const id of ['name-ok','char-ok','solo']) await page.tap('#btn-'+id);
   await page.waitForFunction(()=>window.__game && __game.zone==='c' && !__game.zoneBusy);
-  const views = {start:null,gate:[-28,7,-1,-38,5,-11],house:[-61,7,-15,-72,5,-22],porch:[-63.7,6.35,-18.4,-71,6.02,-22],mill:[-70,10,-92,-88,13,-88]};
+  const views = {start:null,greenhouse:[-64,8,-39,-72,5.7,-49],gate:[-28,7,-1,-38,5,-11],house:[-61,7,-15,-72,5,-22],porch:[-63.7,6.35,-18.4,-71,6.02,-22],mill:[-70,10,-92,-88,13,-88]};
   for (const [view,pos] of Object.entries(views)) {
     const data = await page.evaluate(pos=>{
       const {farmW:w,camera:c,renderer:r,stage:s}=__game;
@@ -42,6 +42,9 @@ try {
   }
   const result = await page.evaluate(()=>{
     const g=__game, w=g.farmW, house=w.yardBuildings[0];
+    if(w.group.children.filter(o=>o.userData.blender==='greenhouse').length!==4) throw Error('Missing greenhouses');
+    const stops = Object.values(g.busStopGroups).flatMap(group=>group.children);
+    if (!stops.length || stops.some(stop=>stop.userData.blender!=="busstop")) throw Error("Missing Blender shelters");
     if(!w.distCull.some(c=>c.mesh.geometry.name==='DaisiesAndLupines'))
       throw Error('Nav pļavas ziedu');
     if(!w.group.getObjectByName('GardenStones')?.isInstancedMesh || !w.fenceSpans.length) throw Error('Trūkst akmeņu vai žoga ēnu');

@@ -1,7 +1,7 @@
 // 🧸 Jaunie 3D objekti (2.0 komplekts, 1.37.0): viens kopīgs materiāls (toyMaterial), katrs objekts — viens tīkls.
 // Izveidots ar dizaina AI no katalogs.html; spēles moduļi (characters, props, vehicles, bus, farmyard, market) pārsūta savus build* šeit.
 // Mežvidu Draugi — 3D asset kit v2 (three.js r160). Generated 2026-11-20.
-// Usage: import * as A from './mezvidu-assets.js?v=2.4.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
+// Usage: import * as A from './mezvidu-assets.js?v=2.5.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
 import * as THREE from 'three';
 
 // =====================================================================
@@ -359,7 +359,7 @@ export class Kit {
           B.pos.push(wv.x, wv.y, wv.z); B.nor.push(wn.x, wn.y, wn.z);
           cc.copy(base);
           if (o.vc) { const r = o.vc(bv, wn, i); if (r) cc.copy(C(r)); }
-          let k = 1;
+          let k = o.light?.[i] ?? 1;
           if (o.grad) k *= o.grad[0] + (o.grad[1] - o.grad[0]) * ((lv.y - y0) / (y1 - y0));
           if (partJ) k *= 1 + partJ;
           if (this.groundAO > 0 && o.ao !== false && wv.y < this.groundAO) k *= 0.62 + 0.38 * Math.max(0, wv.y) / this.groundAO;
@@ -395,7 +395,7 @@ export class Kit {
     const meshes = [];
     for (const [key, B] of Object.entries(ch)) {
       if (!B.pos.length) continue;
-      refineKit(B, name);
+      if (!this.root.userData.blender) refineKit(B, name);
       const geo = bufToGeo(B, skinned);
       let mesh;
       if (skinned) {
@@ -425,16 +425,68 @@ export class Kit {
 }
 function newBuf() { return { pos: [], nor: [], col: [], pbr: [], sway: [], si: [], sw: [], idx: [] }; }
 // Download alongside the menu. A slow connection keeps the original meshes.
+const village = new Map();
+async function loadVillage() {
+  const url = new URL('../assets/village.json.gz', import.meta.url);
+  url.search = new URL(import.meta.url).search;
+  const response = await fetch(url);
+  if (!response.ok) throw Error(response.status);
+  const raw = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+  for (const [name, groups] of Object.entries(raw)) {
+    village.set(name, groups.map(([joint, color, rough, metal, mode, vertices, faces]) => {
+      const geometry = new THREE.BufferGeometry();
+      const p = [], n = [], light = [];
+      for (let i=0; i<vertices.length; i+=7) {
+        for(let j=0; j<3; j++) {
+          p.push(vertices[i+j]/10000);
+          n.push(vertices[i+3+j]/127);
+        }
+        light.push(vertices[i+6]/255);
+      }
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+      geometry.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
+      geometry.setIndex(faces);
+      const opts = {rough,metal,light,double:mode==='leaf',sway:mode==='leaf' ? .34 : 0,
+        ch:mode==='glass'?'glass':'main'};
+      return {joint,geometry,color,opts};
+    }));
+  }
+}
+function villageParts(k,name,paint) {
+  if (!village.has(name)) return false;
+  k.parts.length = 0;
+  k.root.userData.blender = name;
+  const joints = {root:k.root};
+  const counts = {};
+  for (const bone of k.bones.slice(1)) {
+    const key = bone.name;
+    counts[key] = (counts[key] || 0)+1;
+    joints[key+(counts[key]-1)] = joints[key] = bone;
+  }
+  function attach(id,wheel) {
+    for(const {joint,geometry,color,opts} of village.get(id)) {
+      const bone = wheel || joints[joint];
+      if (!bone) throw Error('Missing joint '+joint);
+      k.add(geometry,color==='paint'?paint:'#'+color,{...opts,bone});
+    }
+  }
+  attach(name);
+  if(name==='car') for(const w of k.bones.filter(b=>b.name==='wheel')) attach('wheel',w);
+  return true;
+}
+
 let refinements = {};
 export let catalogueReady = Promise.resolve();
 if (typeof window !== 'undefined' && typeof DecompressionStream !== 'undefined') {
   const url = new URL('../assets/catalogue.json.gz', import.meta.url);
   url.search = new URL(import.meta.url).search;
-  catalogueReady = fetch(url).then(async response => {
+  const detailed = loadVillage().catch(error => console.warn('Blender',error));
+  const base = fetch(url).then(async response => {
     if (!response.ok) throw Error(response.status);
     const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
     refinements = await new Response(stream).json();
   }).catch(error => console.warn('3D catalogue', error));
+  catalogueReady = Promise.all([detailed,base]);
 }
 function unpack(s) {
   return Int8Array.from(atob(s), c => c.charCodeAt(0));
@@ -1347,9 +1399,11 @@ export function buildNPC(type, { baby = false } = {}) {
   const leg = (x, y, z, up, low, r, color, hoof, front) => {
     const hip = k.group('hip', body, [x, y, z]);
     const knee = k.group('knee', hip, [0, -up, 0]);
-    const skin = (v) => { const w = smooth(-up + 0.05, -up - 0.05, v.y); return [knee, w, hip, 1 - w]; };
-    k.add(G.tube([[0, 0.06, 0], [0, -up, front ? 0.01 : -0.02], [0, -up - low, 0.0]], [r, r * 0.62, r * 0.45], 8, { div: 3 }), color, fur({ bone: hip, skin }));
-    if (hoof) k.add(G.cyl(r * 0.44, r * 0.52, 0.07, 8), hoof, { bone: knee, p: [0, -low - 0.01, 0.01], rough: 0.5 });
+    if (baby || !village.has(type)) {
+      const skin = (v) => { const w = smooth(-up + 0.05, -up - 0.05, v.y); return [knee, w, hip, 1 - w]; };
+      k.add(G.tube([[0, 0.06, 0], [0, -up, front ? 0.01 : -0.02], [0, -up - low, 0.0]], [r, r * 0.62, r * 0.45], 8, { div: 3 }), color, fur({ bone: hip, skin }));
+      if (hoof) k.add(G.cyl(r * 0.44, r * 0.52, 0.07, 8), hoof, { bone: knee, p: [0, -low - 0.01, 0.01], rough: 0.5 });
+    }
     knee.rotation.x = front ? 0.05 : -0.08;
     legs.push(hip); knees.push({ k: knee, front });
     return hip;
@@ -1362,43 +1416,48 @@ export function buildNPC(type, { baby = false } = {}) {
       const deer = type === 'stirna';
       const c = deer ? '#9a6238' : '#7d6a5a', d = deer ? '#734626' : '#5c4b3f', lt = deer ? '#f3ebe0' : '#e6ded2';
       const H = deer ? 0.78 : 0.95, L = deer ? 0.48 : 0.54, Rr = deer ? 0.21 : 0.26;
-      trunkZ([[0, -L], [Rr * 0.6, -L + 0.03], [Rr * 0.95, -L * 0.75], [Rr, -L * 0.4], [Rr * 0.96, 0], [Rr * 1.02, L * 0.42], [Rr * 0.95, L * 0.7], [Rr * 0.7, L * 0.92], [0, L]], c, H + 0.13, 1.15);
-      ell(body, Rr * 0.66, Rr * 0.55, L * 0.6, deer ? '#c69a70' : '#a4927f', 0, H + 0.0, 0.02);
-      ell(body, 0.12, 0.13, 0.06, lt, 0, H + 0.15, -L + 0.02);
-      if (baby && deer) for (let i = 0; i < 12; i++) { const a = (i % 6) / 6 * Math.PI - Math.PI / 2, zz = -0.3 + Math.floor(i / 6) * 0.3 + (i % 2) * 0.1; ell(body, 0.03, 0.02, 0.03, '#f6efe4', Math.sin(a) * Rr * 0.7, H + 0.13 + Math.cos(a) * Rr * 1.1, zz, { w: 6, h: 5 }); }
-      const neck = k.group('neck', body, [0, H + 0.22, L * 0.72], [-0.55, 0, 0]);
-      k.add(G.tube([[0, -0.05, 0], [0, 0.25, 0.02], [0, 0.5, 0]], [deer ? 0.12 : 0.15, deer ? 0.09 : 0.12, deer ? 0.075 : 0.1], 10, { div: 3 }), deer ? c : lt, fur({ bone: neck }));
-      if (!deer) ell(neck, 0.13, 0.2, 0.1, lt, 0, 0.14, 0.09, { r: [0.3, 0, 0] });
-      const head = k.group('head', neck, [0, 0.5, 0], [0.95, 0, 0]);
-      head.scale.setScalar(1);
-      const hs = HS;
-      ell(head, 0.095 * hs, 0.1 * hs, 0.12 * hs, c, 0, 0, 0);
-      k.add(G.tube([[0, -0.02, 0.06], [0, -0.035, 0.2 * hs]], [0.07 * hs, 0.05 * hs], 10, { div: 2, capB: true }), c, fur({ bone: head }));
-      k.add(G.sph(0.034 * hs, 10, 8), '#1d1612', { bone: head, p: [0, -0.03, 0.215 * hs], s: [1.2, 0.85, 0.8], rough: 0.3 });
-      eyes(head, 0.068 * hs, 0.03 * hs, 0.065 * hs, 0.022, 0.55);
-      for (const s of [-1, 1]) {
-        const e = G.sph(1, 10, 8);
-        k.add(e, c, fur({ bone: head, p: [s * 0.1 * hs, 0.1 * hs, -0.04], r: [-0.3, 0, -s * (deer ? 0.7 : 1.15)], s: [0.04, 0.09 * hs, 0.022] }));
-        k.add(e, '#f0c8b8', { bone: head, p: [s * 0.104 * hs, 0.1 * hs, -0.028], r: [-0.3, 0, -s * (deer ? 0.7 : 1.15)], s: [0.026, 0.065 * hs, 0.012], rough: 0.95 });
-      }
-      if (!deer && !baby) {
+      if (baby || !village.has(type)) {
+        trunkZ([[0, -L], [Rr * 0.6, -L + 0.03], [Rr * 0.95, -L * 0.75], [Rr, -L * 0.4], [Rr * 0.96, 0], [Rr * 1.02, L * 0.42], [Rr * 0.95, L * 0.7], [Rr * 0.7, L * 0.92], [0, L]], c, H + 0.13, 1.15);
+        ell(body, Rr * 0.66, Rr * 0.55, L * 0.6, deer ? '#c69a70' : '#a4927f', 0, H + 0.0, 0.02);
+        ell(body, 0.12, 0.13, 0.06, lt, 0, H + 0.15, -L + 0.02);
+        if (baby && deer) for (let i = 0; i < 12; i++) { const a = (i % 6) / 6 * Math.PI - Math.PI / 2, zz = -0.3 + Math.floor(i / 6) * 0.3 + (i % 2) * 0.1; ell(body, 0.03, 0.02, 0.03, '#f6efe4', Math.sin(a) * Rr * 0.7, H + 0.13 + Math.cos(a) * Rr * 1.1, zz, { w: 6, h: 5 }); }
+        const neck = k.group('neck', body, [0, H + 0.22, L * 0.72], [-0.55, 0, 0]);
+        k.add(G.tube([[0, -0.05, 0], [0, 0.25, 0.02], [0, 0.5, 0]], [deer ? 0.12 : 0.15, deer ? 0.09 : 0.12, deer ? 0.075 : 0.1], 10, { div: 3 }), deer ? c : lt, fur({ bone: neck }));
+        if (!deer) ell(neck, 0.13, 0.2, 0.1, lt, 0, 0.14, 0.09, { r: [0.3, 0, 0] });
+        const head = k.group('head', neck, [0, 0.5, 0], [0.95, 0, 0]);
+        head.scale.setScalar(1);
+        const hs = HS;
+        ell(head, 0.095 * hs, 0.1 * hs, 0.12 * hs, c, 0, 0, 0);
+        k.add(G.tube([[0, -0.02, 0.06], [0, -0.035, 0.2 * hs]], [0.07 * hs, 0.05 * hs], 10, { div: 2, capB: true }), c, fur({ bone: head }));
+        k.add(G.sph(0.034 * hs, 10, 8), '#1d1612', { bone: head, p: [0, -0.03, 0.215 * hs], s: [1.2, 0.85, 0.8], rough: 0.3 });
+        eyes(head, 0.068 * hs, 0.03 * hs, 0.065 * hs, 0.022, 0.55);
         for (const s of [-1, 1]) {
-          const ant = '#dccaa6';
-          const base = [s * 0.05, 0.09, -0.06];
-          const main = [[0, 0, 0], [s * 0.12, 0.2, -0.12], [s * 0.18, 0.42, -0.1], [s * 0.12, 0.64, 0.02]];
-          k.add(G.tube(main.map(([x, y, z]) => [base[0] + x, base[1] + y, base[2] + z]), [0.028, 0.022, 0.017, 0.012], 6, { div: 3, capB: true }), ant, { bone: head, rough: 0.7 });
-          const tine = (a, b) => k.add(G.tube([a, b], [0.016, 0.009], 5, { capB: true }), ant, { bone: head, rough: 0.7 });
-          tine([base[0] + s * 0.12, base[1] + 0.2, base[2] - 0.12], [base[0] + s * 0.1, base[1] + 0.3, base[2] + 0.05]);
-          tine([base[0] + s * 0.17, base[1] + 0.4, base[2] - 0.1], [base[0] + s * 0.28, base[1] + 0.5, base[2] - 0.05]);
-          tine([base[0] + s * 0.15, base[1] + 0.52, base[2] - 0.06], [base[0] + s * 0.06, base[1] + 0.62, base[2] + 0.08]);
-          if (s > 0) tine([base[0] + s * 0.03, base[1] + 0.06, base[2] - 0.03], [base[0] + s * 0.01, base[1] + 0.12, base[2] + 0.16]);
+          const e = G.sph(1, 10, 8);
+          k.add(e, c, fur({ bone: head, p: [s * 0.1 * hs, 0.1 * hs, -0.04], r: [-0.3, 0, -s * (deer ? 0.7 : 1.15)], s: [0.04, 0.09 * hs, 0.022] }));
+          k.add(e, '#f0c8b8', { bone: head, p: [s * 0.104 * hs, 0.1 * hs, -0.028], r: [-0.3, 0, -s * (deer ? 0.7 : 1.15)], s: [0.026, 0.065 * hs, 0.012], rough: 0.95 });
         }
+        if (!deer && !baby) {
+          for (const s of [-1, 1]) {
+            const ant = '#dccaa6';
+            const base = [s * 0.05, 0.09, -0.06];
+            const main = [[0, 0, 0], [s * 0.12, 0.2, -0.12], [s * 0.18, 0.42, -0.1], [s * 0.12, 0.64, 0.02]];
+            k.add(G.tube(main.map(([x, y, z]) => [base[0] + x, base[1] + y, base[2] + z]), [0.028, 0.022, 0.017, 0.012], 6, { div: 3, capB: true }), ant, { bone: head, rough: 0.7 });
+            const tine = (a, b) => k.add(G.tube([a, b], [0.016, 0.009], 5, { capB: true }), ant, { bone: head, rough: 0.7 });
+            tine([base[0] + s * 0.12, base[1] + 0.2, base[2] - 0.12], [base[0] + s * 0.1, base[1] + 0.3, base[2] + 0.05]);
+            tine([base[0] + s * 0.17, base[1] + 0.4, base[2] - 0.1], [base[0] + s * 0.28, base[1] + 0.5, base[2] - 0.05]);
+            tine([base[0] + s * 0.15, base[1] + 0.52, base[2] - 0.06], [base[0] + s * 0.06, base[1] + 0.62, base[2] + 0.08]);
+            if (s > 0) tine([base[0] + s * 0.03, base[1] + 0.06, base[2] - 0.03], [base[0] + s * 0.01, base[1] + 0.12, base[2] + 0.16]);
+          }
+        }
+      } else {
+        const neck = k.group('neck',body,[0,H+.22,L*.72],[.52,0,0]);
+        k.group('head',neck,[0,.5,0],[-.24,0,0]);
       }
       for (const s of [-1, 1]) {
         leg(s * Rr * 0.55, H + 0.03, L * 0.62, deer ? 0.38 : 0.45, deer ? 0.4 : 0.48, deer ? 0.065 : 0.08, c, '#2a201a', true);
         leg(s * Rr * 0.55, H + 0.07, -L * 0.62, deer ? 0.42 : 0.5, deer ? 0.38 : 0.46, deer ? 0.08 : 0.095, d, '#2a201a', false);
       }
-      k.add(G.cone(0.05, 0.1, 6), lt, { bone: body, p: [0, H + 0.24, -L - 0.02], r: [-2.4, 0, 0], rough: 0.9 });
+      if (baby || !village.has(type)) k.add(G.cone(0.05, 0.1, 6), lt, { bone: body, p: [0, H + 0.24, -L - 0.02], r: [-2.4, 0, 0], rough: 0.9 });
       gait = deer ? 7 : 6;
       break;
     }
@@ -1525,6 +1584,7 @@ export function buildNPC(type, { baby = false } = {}) {
       break;
     }
   }
+  if (!baby) villageParts(k,type);
   k.build({ name: 'npc-' + type });
   const shadow = blobShadow(type === 'stirna' || type === 'mezacuka' || type === 'briedis' ? 1.6 : 0.9);
   root.add(shadow);
@@ -1634,60 +1694,63 @@ export function buildCar(color = '#3a7d44') {
   const k = new Kit(22), S = CAR_S;
   const root = k.root, body = k.group('body', root);
   const sh = k.group('shell', body); sh.scale.setScalar(S);
-  const B = { bone: sh };
-  const glass = '#9fc8e0';
-  // body tub with soft edges
-  k.add(G.rbox(1.62, 0.52, 3.1, 0.12, 2), color, { ...B, p: [0, 0.8, 0], ...PAINT, grad: [0.75, 1.08] });
-  k.add(G.rbox(1.5, 0.3, 1.02, 0.12, 2), color, { ...B, p: [0, 1.17, 1.0], ...PAINT });
-  k.add(G.rbox(1.7, 0.1, 3.18, 0.04), '#26282c', { ...B, p: [0, 0.52, 0], ...DARK });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const arch = new THREE.CylinderGeometry(0.56, 0.56, 0.36, 16, 1, true, -Math.PI / 2, Math.PI);
-    k.add(arch, color, { ...B, p: [sx * 0.84, 0.48, sz * 1.05], r: [0, 0, Math.PI / 2], s: [1, 1, 1], ...PAINT, double: true });
+  if (!village.has('car')) {
+    const B = { bone: sh };
+    const glass = '#9fc8e0';
+    // body tub with soft edges
+    k.add(G.rbox(1.62, 0.52, 3.1, 0.12, 2), color, { ...B, p: [0, 0.8, 0], ...PAINT, grad: [0.75, 1.08] });
+    k.add(G.rbox(1.5, 0.3, 1.02, 0.12, 2), color, { ...B, p: [0, 1.17, 1.0], ...PAINT });
+    k.add(G.rbox(1.7, 0.1, 3.18, 0.04), '#26282c', { ...B, p: [0, 0.52, 0], ...DARK });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const arch = new THREE.CylinderGeometry(0.56, 0.56, 0.36, 16, 1, true, -Math.PI / 2, Math.PI);
+      k.add(arch, color, { ...B, p: [sx * 0.84, 0.48, sz * 1.05], r: [0, 0, Math.PI / 2], s: [1, 1, 1], ...PAINT, double: true });
+    }
+    k.add(G.rbox(1.24, 0.42, 0.06, 0.03), '#1d1e21', { ...B, p: [0, 0.98, 1.56], ...DARK });
+    for (let i = -3; i <= 3; i++) k.add(G.box(0.04, 0.36, 0.05), '#c9cfd4', { ...B, p: [i * 0.15, 0.98, 1.59], ...CHROME });
+    for (const sx of [-1, 1]) {
+      k.add(G.cyl(0.12, 0.12, 0.08, 16), '#fff6d8', { ...B, p: [sx * 0.6, 1.08, 1.58], r: [Math.PI / 2, 0, 0], rough: 0.2, emit: 0.6 });
+      k.add(G.torus(0.125, 0.022, 5, 16), '#d5dade', { ...B, p: [sx * 0.6, 1.08, 1.625], ...CHROME });
+      k.add(G.rbox(0.14, 0.14, 0.05, 0.02), '#e8352a', { ...B, p: [sx * 0.68, 0.92, -1.57], rough: 0.25, emit: 0.45 });
+    }
+    k.add(G.rbox(1.86, 0.15, 0.17, 0.06), '#2a2c30', { ...B, p: [0, 0.64, 1.67], ...DARK });
+    k.add(G.rbox(1.86, 0.15, 0.17, 0.06), '#2a2c30', { ...B, p: [0, 0.64, -1.65], ...DARK });
+    // windscreen
+    const wy = 1.38, wz = 0.4;
+    k.add(G.box(1.42, 0.48, 0.025), glass, { ...B, p: [0, wy, wz], r: [-0.28, 0, 0], rough: 0.05, metal: 0.3, ch: 'glass' });
+    k.add(G.rbox(1.56, 0.06, 0.07, 0.025), '#2a2c30', { ...B, p: [0, wy + 0.26, wz - 0.07], r: [-0.28, 0, 0], ...DARK });
+    for (const sx of [-1, 1]) k.add(G.rbox(0.06, 0.56, 0.07, 0.025), '#2a2c30', { ...B, p: [sx * 0.75, wy, wz], r: [-0.28, 0, 0], ...DARK });
+    // seats & wheel
+    const seatC = '#c9a27a';
+    for (const sx of [-1, 1]) {
+      k.add(G.rbox(0.56, 0.16, 0.55, 0.07), seatC, { ...B, p: [sx * 0.38, 1.1, -0.25], rough: 0.8 });
+      k.add(G.rbox(0.56, 0.6, 0.14, 0.07), seatC, { ...B, p: [sx * 0.38, 1.42, -0.58], r: [-0.15, 0, 0], rough: 0.8 });
+    }
+    rod(k, [-0.38, 1.07, 0.5], [-0.38, 1.4, 0.18], 0.025, '#2a2c30', { ...B, ...DARK });
+    k.add(G.torus(0.17, 0.028, 6, 20), '#2a2c30', { ...B, p: [-0.38, 1.43, 0.15], r: [-1.0 + Math.PI / 2, 0, 0], ...DARK });
+    k.add(G.rbox(1.44, 0.16, 0.55, 0.07), seatC, { ...B, p: [0, 1.1, -1.15], rough: 0.8 });
+    k.add(G.rbox(1.44, 0.5, 0.12, 0.06), seatC, { ...B, p: [0, 1.38, -1.47], r: [-0.12, 0, 0], rough: 0.8 });
+    // roll bar
+    const RB = (a, b, r = 0.04) => rod(k, a, b, r, '#2a2c30', { ...B, ...DARK });
+    RB([-0.76, 1.06, -0.82], [-0.76, 1.86, -0.82]); RB([0.76, 1.06, -0.82], [0.76, 1.86, -0.82]);
+    k.add(G.torus(0.76, 0.04, 6, 14, Math.PI), '#2a2c30', { ...B, p: [0, 1.86, -0.82], s: [1, 0.12, 1], ...DARK });
+    RB([-0.76, 1.86, -0.82], [-0.76, 1.08, -1.52], 0.035); RB([0.76, 1.86, -0.82], [0.76, 1.08, -1.52], 0.035);
+    // spare wheel (static)
+    const sp = k.group('spare', sh, [0, 1.05, -1.8], [0, Math.PI / 2, 0]);
+    wheel(k, sp, 0.38, 0.26, color, { spokes: 4, spokeC: '#2a2c30' });
   }
-  k.add(G.rbox(1.24, 0.42, 0.06, 0.03), '#1d1e21', { ...B, p: [0, 0.98, 1.56], ...DARK });
-  for (let i = -3; i <= 3; i++) k.add(G.box(0.04, 0.36, 0.05), '#c9cfd4', { ...B, p: [i * 0.15, 0.98, 1.59], ...CHROME });
-  for (const sx of [-1, 1]) {
-    k.add(G.cyl(0.12, 0.12, 0.08, 16), '#fff6d8', { ...B, p: [sx * 0.6, 1.08, 1.58], r: [Math.PI / 2, 0, 0], rough: 0.2, emit: 0.6 });
-    k.add(G.torus(0.125, 0.022, 5, 16), '#d5dade', { ...B, p: [sx * 0.6, 1.08, 1.625], ...CHROME });
-    k.add(G.rbox(0.14, 0.14, 0.05, 0.02), '#e8352a', { ...B, p: [sx * 0.68, 0.92, -1.57], rough: 0.25, emit: 0.45 });
-  }
-  k.add(G.rbox(1.86, 0.15, 0.17, 0.06), '#2a2c30', { ...B, p: [0, 0.64, 1.67], ...DARK });
-  k.add(G.rbox(1.86, 0.15, 0.17, 0.06), '#2a2c30', { ...B, p: [0, 0.64, -1.65], ...DARK });
-  // windscreen
-  const wy = 1.38, wz = 0.4;
-  k.add(G.box(1.42, 0.48, 0.025), glass, { ...B, p: [0, wy, wz], r: [-0.28, 0, 0], rough: 0.05, metal: 0.3, ch: 'glass' });
-  k.add(G.rbox(1.56, 0.06, 0.07, 0.025), '#2a2c30', { ...B, p: [0, wy + 0.26, wz - 0.07], r: [-0.28, 0, 0], ...DARK });
-  for (const sx of [-1, 1]) k.add(G.rbox(0.06, 0.56, 0.07, 0.025), '#2a2c30', { ...B, p: [sx * 0.75, wy, wz], r: [-0.28, 0, 0], ...DARK });
-  // seats & wheel
-  const seatC = '#c9a27a';
-  for (const sx of [-1, 1]) {
-    k.add(G.rbox(0.56, 0.16, 0.55, 0.07), seatC, { ...B, p: [sx * 0.38, 1.1, -0.25], rough: 0.8 });
-    k.add(G.rbox(0.56, 0.6, 0.14, 0.07), seatC, { ...B, p: [sx * 0.38, 1.42, -0.58], r: [-0.15, 0, 0], rough: 0.8 });
-  }
-  rod(k, [-0.38, 1.07, 0.5], [-0.38, 1.4, 0.18], 0.025, '#2a2c30', { ...B, ...DARK });
-  k.add(G.torus(0.17, 0.028, 6, 20), '#2a2c30', { ...B, p: [-0.38, 1.43, 0.15], r: [-1.0 + Math.PI / 2, 0, 0], ...DARK });
-  k.add(G.rbox(1.44, 0.16, 0.55, 0.07), seatC, { ...B, p: [0, 1.1, -1.15], rough: 0.8 });
-  k.add(G.rbox(1.44, 0.5, 0.12, 0.06), seatC, { ...B, p: [0, 1.38, -1.47], r: [-0.12, 0, 0], rough: 0.8 });
-  // roll bar
-  const RB = (a, b, r = 0.04) => rod(k, a, b, r, '#2a2c30', { ...B, ...DARK });
-  RB([-0.76, 1.06, -0.82], [-0.76, 1.86, -0.82]); RB([0.76, 1.06, -0.82], [0.76, 1.86, -0.82]);
-  k.add(G.torus(0.76, 0.04, 6, 14, Math.PI), '#2a2c30', { ...B, p: [0, 1.86, -0.82], s: [1, 0.12, 1], ...DARK });
-  RB([-0.76, 1.86, -0.82], [-0.76, 1.08, -1.52], 0.035); RB([0.76, 1.86, -0.82], [0.76, 1.08, -1.52], 0.035);
-  // spare wheel (static)
-  const sp = k.group('spare', sh, [0, 1.05, -1.8], [0, Math.PI / 2, 0]);
-  wheel(k, sp, 0.38, 0.26, color, { spokes: 4, spokeC: '#2a2c30' });
   // wheels (bones), front ones steer
   const wheels = [], steer = [];
   for (const [x, z] of [[-0.88, 1.05], [0.88, 1.05], [-0.88, -1.05], [0.88, -1.05]]) {
     const st = k.group('steer', sh, [x, 0.42, z]);
     const w = k.group('wheel', st);
-    wheel(k, w, 0.42, 0.32, '#e8e2d2', { spokes: 4, spokeC: '#2a2c30', hub: color });
+    if (!village.has('car')) wheel(k, w, 0.42, 0.32, '#e8e2d2', { spokes: 4, spokeC: '#2a2c30', hub: color });
     wheels.push(w); if (z > 0) steer.push(st);
   }
   const at = (x, y, z) => k.marker('spot', body, [x * S, y * S, z * S]);
   const lift = 1.17 * S - 1.05;
   const seats = [[-0.38, -0.25], [0.38, -0.25], [-0.38, -1.15], [0.38, -1.15]].map(([x, z]) => { const g = at(x, 0, z); g.position.y = 0.86 + lift; return g; });
   const petSpots = [at(0, 1.17, -1.12), at(0, 1.07, -0.3), at(-0.35, 1.34, 1.05), at(0.35, 1.34, 1.05)];
+  villageParts(k,'car',color);
   k.build({ name: 'car' });
   root.add(blobShadow(4.6));
   return { kind: 'car', root, body, wheels, steer, seat: seats[0], seats, petSpots, wheelR: 0.42 * S };
@@ -2087,43 +2150,45 @@ export function buildGardenHouse() {
 export function buildGreenhouse() {
   const { hx, hz, door, wallH, rise } = GREEN, W = '#eef2f0';
   const k = new Kit(44); k.groundAO = 0.3;
-  // white frame
-  const nZ = 8;
-  for (let i = 0; i <= nZ; i++) {
-    const z = -hz + i * (hz * 2 / nZ);
-    for (const s of [-1, 1]) {
-      rod(k, [s * hx, 0, z], [s * hx, wallH, z], 0.045, W, { rough: 0.4, seg: 5 });
-      rod(k, [s * hx, wallH, z], [0, wallH + rise, z], 0.04, W, { rough: 0.4, seg: 5 });
-    }
-  }
-  for (const s of [-1, 1]) for (const y of [0.05, 0.9, wallH]) rod(k, [s * hx, y, -hz], [s * hx, y, hz], 0.04, W, { rough: 0.4, seg: 5 });
-  rod(k, [0, wallH + rise, -hz], [0, wallH + rise, hz], 0.05, W, { rough: 0.4, seg: 5 });
-  for (const s of [-1, 1]) for (const x of [-hx, -hx / 2, hx / 2, hx]) if (!(s > 0 && Math.abs(x) < door + 0.3)) rod(k, [x, 0, s * hz], [x, wallH + (1 - Math.abs(x) / hx) * rise * 0.98, s * hz], 0.04, W, { rough: 0.4, seg: 5 });
-  // low brick base
-  k.add(G.rbox(hx * 2 + 0.12, 0.3, hz * 2 + 0.12, 0.04), '#b0563c', { p: [0, 0.15, 0], rough: 0.95, fc: (c) => (Math.floor((c.x + c.z + 20) / 0.25) % 2 ? '#9a4a33' : null), ao: false });
-  k.add(new THREE.BoxGeometry(hx * 2 - 0.1, 0.02, hz * 2 - 0.1, 10, 1, 20), '#c9b796', { p: [0, 0.305, 0], rough: 1, ao: false, fc: (c) => (Math.floor((c.x + 9) / 0.5) % 2 ^ Math.floor((c.z + 9) / 0.5) % 2 ? '#bba886' : null) });
-  // raised beds with soil and plants
   const beds = [[-hx + 0.8, -hz + 0.6, hz - 0.6], [hx - 0.8, -hz + 0.6, hz - 0.6]];
-  for (const [x, z0, z1] of beds) {
-    k.add(G.rbox(1.1, 0.5, z1 - z0, 0.04), '#8a5e38', { p: [x, 0.25, (z0 + z1) / 2], rough: 0.9, fc: (c) => (Math.floor((c.y + 1) / 0.12) % 2 ? '#7a5232' : null) });
-    k.add(G.box(0.98, 0.04, z1 - z0 - 0.12), '#4a3424', { p: [x, 0.5, (z0 + z1) / 2], rough: 1 });
-    for (let z = z0 + 0.4; z < z1 - 0.2; z += 0.55) {
-      k.add(G.blob(0.18, 1, 0.2, z * 3), '#4f9a38', { p: [x, 0.65, z], s: [1, 0.8, 1], rough: 0.8, sway: 0.4 });
-      k.add(G.sph(0.05, 8, 6), z % 1.1 > 0.5 ? '#e8452a' : '#f2c12e', { p: [x + 0.12, 0.7, z + 0.08], rough: 0.35 });
+  if (!villageParts(k,'greenhouse')) {
+    // white frame
+    const nZ = 8;
+    for (let i = 0; i <= nZ; i++) {
+      const z = -hz + i * (hz * 2 / nZ);
+      for (const s of [-1, 1]) {
+        rod(k, [s * hx, 0, z], [s * hx, wallH, z], 0.045, W, { rough: 0.4, seg: 5 });
+        rod(k, [s * hx, wallH, z], [0, wallH + rise, z], 0.04, W, { rough: 0.4, seg: 5 });
+      }
     }
-  }
-  // glass panes (2nd draw call, transparent)
-  const gl = '#cfe6ee';
-  for (const s of [-1, 1]) {
-    k.add(G.box(0.02, wallH - 0.3, hz * 2), gl, { p: [s * hx, 0.3 + (wallH - 0.3) / 2, 0], ch: 'glass', rough: 0.05 });
-    const sl = Math.hypot(hx, rise), a = Math.atan2(rise, hx);
-    k.add(G.box(sl, 0.02, hz * 2), gl, { p: [s * hx / 2, wallH + rise / 2, 0], r: [0, 0, -s * a], ch: 'glass', rough: 0.05 });
-  }
-  for (const s of [-1, 1]) {
-    const tri = G.poly([[-hx, 0], [hx, 0], [0, rise]], 0.02, 0);
-    k.add(tri, gl, { p: [0, wallH, s * hz], ch: 'glass', rough: 0.05 });
-    if (s < 0) k.add(G.box(hx * 2, wallH - 0.3, 0.02), gl, { p: [0, 0.3 + (wallH - 0.3) / 2, -hz], ch: 'glass', rough: 0.05 });
-    else for (const x of [-1, 1]) k.add(G.box(hx - door, wallH - 0.3, 0.02), gl, { p: [x * (hx + door) / 2, 0.3 + (wallH - 0.3) / 2, hz], ch: 'glass', rough: 0.05 });
+    for (const s of [-1, 1]) for (const y of [0.05, 0.9, wallH]) rod(k, [s * hx, y, -hz], [s * hx, y, hz], 0.04, W, { rough: 0.4, seg: 5 });
+    rod(k, [0, wallH + rise, -hz], [0, wallH + rise, hz], 0.05, W, { rough: 0.4, seg: 5 });
+    for (const s of [-1, 1]) for (const x of [-hx, -hx / 2, hx / 2, hx]) if (!(s > 0 && Math.abs(x) < door + 0.3)) rod(k, [x, 0, s * hz], [x, wallH + (1 - Math.abs(x) / hx) * rise * 0.98, s * hz], 0.04, W, { rough: 0.4, seg: 5 });
+    // low brick base
+    k.add(G.rbox(hx * 2 + 0.12, 0.3, hz * 2 + 0.12, 0.04), '#b0563c', { p: [0, 0.15, 0], rough: 0.95, fc: (c) => (Math.floor((c.x + c.z + 20) / 0.25) % 2 ? '#9a4a33' : null), ao: false });
+    k.add(new THREE.BoxGeometry(hx * 2 - 0.1, 0.02, hz * 2 - 0.1, 10, 1, 20), '#c9b796', { p: [0, 0.305, 0], rough: 1, ao: false, fc: (c) => (Math.floor((c.x + 9) / 0.5) % 2 ^ Math.floor((c.z + 9) / 0.5) % 2 ? '#bba886' : null) });
+    // raised beds with soil and plants
+    for (const [x, z0, z1] of beds) {
+      k.add(G.rbox(1.1, 0.5, z1 - z0, 0.04), '#8a5e38', { p: [x, 0.25, (z0 + z1) / 2], rough: 0.9, fc: (c) => (Math.floor((c.y + 1) / 0.12) % 2 ? '#7a5232' : null) });
+      k.add(G.box(0.98, 0.04, z1 - z0 - 0.12), '#4a3424', { p: [x, 0.5, (z0 + z1) / 2], rough: 1 });
+      for (let z = z0 + 0.4; z < z1 - 0.2; z += 0.55) {
+        k.add(G.blob(0.18, 1, 0.2, z * 3), '#4f9a38', { p: [x, 0.65, z], s: [1, 0.8, 1], rough: 0.8, sway: 0.4 });
+        k.add(G.sph(0.05, 8, 6), z % 1.1 > 0.5 ? '#e8452a' : '#f2c12e', { p: [x + 0.12, 0.7, z + 0.08], rough: 0.35 });
+      }
+    }
+    // glass panes (2nd draw call, transparent)
+    const gl = '#cfe6ee';
+    for (const s of [-1, 1]) {
+      k.add(G.box(0.02, wallH - 0.3, hz * 2), gl, { p: [s * hx, 0.3 + (wallH - 0.3) / 2, 0], ch: 'glass', rough: 0.05 });
+      const sl = Math.hypot(hx, rise), a = Math.atan2(rise, hx);
+      k.add(G.box(sl, 0.02, hz * 2), gl, { p: [s * hx / 2, wallH + rise / 2, 0], r: [0, 0, -s * a], ch: 'glass', rough: 0.05 });
+    }
+    for (const s of [-1, 1]) {
+      const tri = G.poly([[-hx, 0], [hx, 0], [0, rise]], 0.02, 0);
+      k.add(tri, gl, { p: [0, wallH, s * hz], ch: 'glass', rough: 0.05 });
+      if (s < 0) k.add(G.box(hx * 2, wallH - 0.3, 0.02), gl, { p: [0, 0.3 + (wallH - 0.3) / 2, -hz], ch: 'glass', rough: 0.05 });
+      else for (const x of [-1, 1]) k.add(G.box(hx - door, wallH - 0.3, 0.02), gl, { p: [x * (hx + door) / 2, 0.3 + (wallH - 0.3) / 2, hz], ch: 'glass', rough: 0.05 });
+    }
   }
   const g = k.build({ name: 'greenhouse', receiveShadow: true });
   const segs = [[-hx, -hz, -hx, hz], [hx, -hz, hx, hz], [-hx, -hz, hx, -hz], [-hx, hz, -door - 0.15, hz], [door + 0.15, hz, hx, hz]];
@@ -2235,23 +2300,28 @@ export function buildRoadSign(front, back) {
 
 export function buildStop(stop) {
   const k = new Kit(49); k.groundAO = 0.25;
-  const metal = '#8d949b', blue = '#1f6fd6', wood = '#8a6440';
-  for (const x of [-1.7, 1.7]) for (const z of [-0.7, 0.6]) k.add(G.cyl(0.04, 0.04, 2.4, 6), metal, { p: [x, 1.2, z], rough: 0.4, metal: 0.7 });
-  k.add(G.rbox(3.8, 0.12, 1.8, 0.05), blue, { p: [0, 2.45, -0.05], rough: 0.4 });
-  for (let i = 0; i < 3; i++) k.add(G.rbox(3.2, 0.06, 0.14, 0.02), wood, { p: [0, 0.5, -0.56 + i * 0.16], rough: 0.85 });
-  for (let i = 0; i < 2; i++) k.add(G.rbox(3.2, 0.14, 0.05, 0.02), wood, { p: [0, 0.72 + i * 0.2, -0.66], rough: 0.85 });
-  for (const x of [-1.4, 1.4]) k.add(G.rbox(0.06, 0.5, 0.4, 0.01), metal, { p: [x, 0.25, -0.4], rough: 0.4, metal: 0.7 });
-  k.add(G.rbox(3.9, 0.06, 2.0, 0.02), '#a8a397', { p: [0, 0.03, 0], rough: 1, fc: (c) => (Math.floor((c.x + 5) / 0.3) % 2 ^ Math.floor((c.z + 5) / 0.3) % 2 ? '#9a958a' : null), ao: false });
-  k.add(G.cyl(0.035, 0.035, 2.9, 6), metal, { p: [2.3, 1.45, 0.55], rough: 0.4, metal: 0.7 });
-  k.add(G.cyl(0.33, 0.33, 0.05, 20), blue, { p: [2.3, 2.62, 0.55], r: [Math.PI / 2, 0, 0], rough: 0.4 });
-  k.add(G.box(3.4, 1.7, 0.02), '#bcd8e8', { p: [0, 1.45, -0.72], ch: 'glass', rough: 0.05 });
+  if (!village.has('busstop')) {
+    const metal = '#8d949b', blue = '#1f6fd6', wood = '#8a6440';
+    for (const x of [-1.7, 1.7]) for (const z of [-0.7, 0.6]) k.add(G.cyl(0.04, 0.04, 2.4, 6), metal, { p: [x, 1.2, z], rough: 0.4, metal: 0.7 });
+    k.add(G.rbox(3.8, 0.12, 1.8, 0.05), blue, { p: [0, 2.45, -0.05], rough: 0.4 });
+    for (let i = 0; i < 3; i++) k.add(G.rbox(3.2, 0.06, 0.14, 0.02), wood, { p: [0, 0.5, -0.56 + i * 0.16], rough: 0.85 });
+    for (let i = 0; i < 2; i++) k.add(G.rbox(3.2, 0.14, 0.05, 0.02), wood, { p: [0, 0.72 + i * 0.2, -0.66], rough: 0.85 });
+    for (const x of [-1.4, 1.4]) k.add(G.rbox(0.06, 0.5, 0.4, 0.01), metal, { p: [x, 0.25, -0.4], rough: 0.4, metal: 0.7 });
+    k.add(G.rbox(3.9, 0.06, 2.0, 0.02), '#a8a397', { p: [0, 0.03, 0], rough: 1, fc: (c) => (Math.floor((c.x + 5) / 0.3) % 2 ^ Math.floor((c.z + 5) / 0.3) % 2 ? '#9a958a' : null), ao: false });
+    k.add(G.cyl(0.035, 0.035, 2.9, 6), metal, { p: [2.3, 1.45, 0.55], rough: 0.4, metal: 0.7 });
+    k.add(G.cyl(0.33, 0.33, 0.05, 20), blue, { p: [2.3, 2.62, 0.55], r: [Math.PI / 2, 0, 0], rough: 0.4 });
+    k.add(G.box(3.4, 1.7, 0.02), '#bcd8e8', { p: [0, 1.45, -0.72], ch: 'glass', rough: 0.05 });
+  }
+  villageParts(k,'busstop');
   const g = k.build({ name: 'busstop', receiveShadow: true });
-  const bus = labelMesh('🚌', 0.42, 0.42, { bg: '#1f6fd6', fg: '#ffffff', gap: 0.03 });
-  bus.position.set(2.3, 2.62, 0.55); g.add(bus);
-  const nm = labelMesh(`${stop.icon} ${stop.name}`, 1.5, 0.24, { bg: '#ffffff', fg: '#1d3f8a' });
-  nm.position.set(2.3, 2.15, 0.55); g.add(nm);
-  const top = labelMesh(`🚌 ${stop.name}`, 2.4, 0.3, { bg: '#1f6fd6', fg: '#ffffff' }, false);
-  top.position.set(0, 2.45, 0.87); g.add(top);
+  if (!g.userData.blender) {
+    const bus = labelMesh('🚌', 0.42, 0.42, { bg: '#1f6fd6', fg: '#ffffff', gap: 0.03 });
+    bus.position.set(2.3, 2.62, 0.55); g.add(bus);
+  }
+  const nm = labelMesh(g.userData.blender ? stop.name : `${stop.icon} ${stop.name}`, 1.5, 0.24, { bg: '#ffffff', fg: '#1d3f8a' });
+  nm.position.set(2.3, 2.15, g.userData.blender ? .61 : .55); g.add(nm);
+  const top = labelMesh(g.userData.blender ? stop.name : `🚌 ${stop.name}`, 2.4, 0.3, { bg: '#1f6fd6', fg: '#ffffff' }, false);
+  top.position.set(0, 2.45, g.userData.blender ? 1.09 : 0.87); g.add(top);
   return g;
 }
 
@@ -2698,18 +2768,22 @@ export const DECOR = {
 export function buildBerryBush(kind) {
   const k = new Kit(81 + kind.length); k.groundAO = 0.3;
   const bk = new Kit(82 + kind.length);
-  if (kind === 'mellene') {
-    for (const [x, z, s] of [[0, 0, 0.3], [0.22, 0.1, 0.22], [-0.2, 0.12, 0.24], [0.05, -0.22, 0.22]]) k.add(G.blob(s, 1, 0.2, x * 9 + z), '#3f7a2e', { p: [x, s * 0.75, z], s: [1, 0.75, 1], rough: 0.85, grad: [0.65, 1.1], sway: 0.3, jit: 0.1 });
-    const R = rng(4); for (let i = 0; i < 16; i++) { const a = R() * 6.28, r = 0.18 + R() * 0.16; bk.add(G.sph(0.032, 8, 6), '#2a3a8a', { p: [Math.sin(a) * r, 0.18 + R() * 0.2, Math.cos(a) * r], rough: 0.45, vc: (v) => (v.y > 0 && R() > 0.97 ? '#8a9ae0' : null) }); }
-  } else if (kind === 'avene') {
-    for (let i = 0; i < 6; i++) { const a = i * 1.05, top = [Math.sin(a) * 0.35, 1.0 + (i % 3) * 0.12, Math.cos(a) * 0.3]; k.add(G.tube([[0, 0, 0], [top[0] * 0.5, top[1] * 0.55, top[2] * 0.5], top], [0.025, 0.018, 0.01], 5, { div: 2 }), '#8a5a3a', { rough: 0.9 });
-      for (let j = 0; j < 5; j++) { const t = 0.3 + j * 0.15; k.add(G.leaf(0.17, 0.12, { rows: 3, fold: 0.3 }), j % 2 ? '#4f9a38' : '#3f8a2e', { p: [top[0] * t, top[1] * t, top[2] * t], r: [1.1, a + j * 1.9, 0], ro: 'YXZ', rough: 0.7, sway: 0.6 }); } }
-    const R = rng(6); for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 0.2 + R() * 0.25, x = Math.sin(a) * r, y = 0.45 + R() * 0.6, z = Math.cos(a) * r; for (let j = 0; j < 7; j++) bk.add(G.sph(0.014, 5, 4), '#e02a4a', { p: [x + Math.sin(j) * 0.015, y + (j % 3 - 1) * 0.015, z + Math.cos(j) * 0.015], rough: 0.35 }); }
-  } else {
-    k.add(G.blob(0.55, 1, 0.15, 3), '#4a6a2a', { p: [0, 0.02, 0], s: [1, 0.12, 1], rough: 0.9, sway: 0.2 });
-    const R = rng(8); for (let i = 0; i < 40; i++) { const a = R() * 6.28, r = R() * 0.5; k.add(G.leaf(0.04, 0.02, { rows: 2 }), '#3a6a24', { p: [Math.sin(a) * r, 0.06, Math.cos(a) * r], r: [1.3, R() * 6.28, 0], ro: 'YXZ', rough: 0.7 }); }
-    for (let i = 0; i < 18; i++) { const a = R() * 6.28, r = R() * 0.45; bk.add(G.sph(0.028, 7, 5), '#c8102a', { p: [Math.sin(a) * r, 0.1, Math.cos(a) * r], rough: 0.25 }); }
+  if (!village.has('bush-'+kind)) {
+    if (kind === 'mellene') {
+      for (const [x, z, s] of [[0, 0, 0.3], [0.22, 0.1, 0.22], [-0.2, 0.12, 0.24], [0.05, -0.22, 0.22]]) k.add(G.blob(s, 1, 0.2, x * 9 + z), '#3f7a2e', { p: [x, s * 0.75, z], s: [1, 0.75, 1], rough: 0.85, grad: [0.65, 1.1], sway: 0.3, jit: 0.1 });
+      const R = rng(4); for (let i = 0; i < 16; i++) { const a = R() * 6.28, r = 0.18 + R() * 0.16; bk.add(G.sph(0.032, 8, 6), '#2a3a8a', { p: [Math.sin(a) * r, 0.18 + R() * 0.2, Math.cos(a) * r], rough: 0.45, vc: (v) => (v.y > 0 && R() > 0.97 ? '#8a9ae0' : null) }); }
+    } else if (kind === 'avene') {
+      for (let i = 0; i < 6; i++) { const a = i * 1.05, top = [Math.sin(a) * 0.35, 1.0 + (i % 3) * 0.12, Math.cos(a) * 0.3]; k.add(G.tube([[0, 0, 0], [top[0] * 0.5, top[1] * 0.55, top[2] * 0.5], top], [0.025, 0.018, 0.01], 5, { div: 2 }), '#8a5a3a', { rough: 0.9 });
+        for (let j = 0; j < 5; j++) { const t = 0.3 + j * 0.15; k.add(G.leaf(0.17, 0.12, { rows: 3, fold: 0.3 }), j % 2 ? '#4f9a38' : '#3f8a2e', { p: [top[0] * t, top[1] * t, top[2] * t], r: [1.1, a + j * 1.9, 0], ro: 'YXZ', rough: 0.7, sway: 0.6 }); } }
+      const R = rng(6); for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 0.2 + R() * 0.25, x = Math.sin(a) * r, y = 0.45 + R() * 0.6, z = Math.cos(a) * r; for (let j = 0; j < 7; j++) bk.add(G.sph(0.014, 5, 4), '#e02a4a', { p: [x + Math.sin(j) * 0.015, y + (j % 3 - 1) * 0.015, z + Math.cos(j) * 0.015], rough: 0.35 }); }
+    } else {
+      k.add(G.blob(0.55, 1, 0.15, 3), '#4a6a2a', { p: [0, 0.02, 0], s: [1, 0.12, 1], rough: 0.9, sway: 0.2 });
+      const R = rng(8); for (let i = 0; i < 40; i++) { const a = R() * 6.28, r = R() * 0.5; k.add(G.leaf(0.04, 0.02, { rows: 2 }), '#3a6a24', { p: [Math.sin(a) * r, 0.06, Math.cos(a) * r], r: [1.3, R() * 6.28, 0], ro: 'YXZ', rough: 0.7 }); }
+      for (let i = 0; i < 18; i++) { const a = R() * 6.28, r = R() * 0.45; bk.add(G.sph(0.028, 7, 5), '#c8102a', { p: [Math.sin(a) * r, 0.1, Math.cos(a) * r], rough: 0.25 }); }
+    }
   }
+  villageParts(k,'bush-'+kind);
+  villageParts(bk,'fruit-'+kind);
   const root = k.build({ name: 'bush-' + kind });
   const berries = bk.build({ name: 'berries' }); berries.name = 'berries'; root.add(berries);
   return { root, berries };
