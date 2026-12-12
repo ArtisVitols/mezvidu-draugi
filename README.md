@@ -4,7 +4,7 @@ Kopīga 3D piedzīvojumu spēle telefona pārlūkam līdz 4 draugiem. Viss latvi
 
 ▶️ **Spēlēt:** https://artisvitols.github.io/mezvidu-draugi/
 
-Pašreizējā versija: **1.50.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
+Pašreizējā versija: **2.0.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
 
 ## Kā spēlēt
 1. Atver spēles saiti telefonā (vislabāk guļus).
@@ -25,6 +25,15 @@ Pašreizējā versija: **1.50.0** (redzama sākuma ekrānā un ☰ izvēlnē). I
 **Braucot** (kartings, mašīna, sniega motocikls): kreisajā pusē ⛽ gāze un 🛑 bremze, labajā ◀ ▶ stūre.
 📲 Padoms Android telefonā: pārlūka izvēlnē „Pievienot sākuma ekrānam” — tad spēle atveras pilnekrānā bez paziņojuma apakšā.
 Datorā: WASD / bultiņas, atstarpe, E, peles vilkšana.
+
+## Jaunā Mežvidu sēta
+![Dārza mājiņa un vējdzirnavas](docs/garden/high-house.jpg)
+
+[Skats no krustojuma](docs/garden/high-start.jpg) · [Dārza vārti](docs/garden/high-gate.jpg)
+
+Pie krustojuma meklē laternas un tālumā vējdzirnavu spārnus. Gar žogiem zied koki, virs zāles lidinās tauriņi, bet no dārza uz mājiņu ved iemīta taciņa. Uzartā zemē redzamas vagas. Aplaistītās dobes ir tumšākas.
+
+Telefonā sadaļā **Iestatījumi → Grafika** izvēlies **Auto**, lai spēle pielāgotos ierīces ātrumam. **Augsta** rāda vairāk zāles un detalizētākas ēnas. **Viszemākā** izslēdz dinamiskās ēnas. Savu iepriekšējo spēli vari turpināt.
 
 ## Ko var darīt
 - 🌸 Mežvidu sētā zied alejas un puķu dobes. Meklē savus vārtus zem ziedu vītnes un savu mājiņu ar zili zaļo jumtu.

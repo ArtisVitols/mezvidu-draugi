@@ -1,0 +1,64 @@
+// Palaist blakus vietējam HTTP serverim ar playwright-core un Chromium.
+// URL=http://127.0.0.1:8765/ CHROME=/path/to/chrome node tools/tests/garden.mjs
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+
+const browser = await chromium.launch({executablePath:process.env.CHROME,
+  args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+try {
+  const page = await browser.newPage({viewport:{width:800,height:420},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(300000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => {
+    if (m.type()==='error' || m.text().includes('Sētas papildu')) errors.push(m.text());
+  });
+  const level = process.env.LEVEL || 'lowest';
+  await page.addInitScript(q=>localStorage.setItem('mezvidi_gfx',q),level);
+  await page.goto(process.env.URL || 'http://127.0.0.1:8765/');
+  await page.fill('#in-name','Anna');
+  for(const id of ['name-ok','char-ok','solo']) await page.tap('#btn-'+id);
+  await page.waitForFunction(()=>window.__game && __game.zone==='c' && !__game.zoneBusy);
+  const views = {start:null,gate:[-28,7,-1,-38,5,-11],house:[-61,7,-15,-72,5,-22],mill:[-70,10,-92,-88,13,-88]};
+  for (const [view,pos] of Object.entries(views)) {
+    const data = await page.evaluate(pos=>{
+      const {farmW:w,camera:c,renderer:r,stage:s}=__game;
+      if(pos) {
+        c.position.set(...pos);
+        c.lookAt(...pos.slice(3));
+        w.updateVisibility(pos[0],pos[2]);
+        w.grassCenter.set(pos[0],pos[2]);
+      }
+      r.info.reset();
+      r.render(s,c);
+      return r.domElement.toDataURL('image/jpeg',.92).split(',')[1];
+    },pos);
+    if(process.env.SHOTS) await writeFile(process.env.SHOTS+'/'+level+'-'+view+'.jpg',Buffer.from(data,'base64'));
+  }
+  const result = await page.evaluate(()=>{
+    const g=__game, w=g.farmW, house=w.yardBuildings[0];
+    const plots={t:[[-8,-8],[-8,-7,0,0,1]]};
+    g.buildSoil(0,plots);
+    const soil=g.farmRen[0].soil.geometry;
+    const raised=soil.attributes.position.getY(6)>soil.attributes.position.getY(0);
+    const wet=soil.attributes.color.getX(45)<soil.attributes.color.getX(0);
+    g.buildSoil(0,null);
+    const pos=g.me.pos.clone(), rotor=w.rotors[0], angle=rotor.rotation.x;
+    g.me.pos.set(house.x,house.y0,house.z);
+    g.updateYardHouses();
+    const hidden=!house.roof.visible;
+    g.me.pos.copy(pos);
+    g.updateYardHouses();
+    w.updateLife(pos,.1);
+    return {raised,wet,hidden,shown:house.roof.visible, turning:rotor.rotation.x!==angle,
+      mills:w.rotors.length, cottages:w.yardBuildings.filter(b=>b.roof.getObjectByProperty('name','gardenFacade')).length,
+      level:g.qLevel, grass:w.grassMesh.count};
+  });
+  console.log(result);
+  assert.equal(result.level,level);
+  assert.ok(result.raised && result.wet && result.shown && result.hidden && result.turning && result.grass>0);
+  assert.equal(result.cottages,4);
+  assert.equal(result.mills,2);
+  assert.deepEqual(errors,[]);
+} finally { await browser.close(); }

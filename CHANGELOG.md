@@ -1,5 +1,11 @@
 # Izmaiņu žurnāls
 
+## 2.0.0 — 2026-12-12
+- Pārlūka spēles centrālajā zemē pārveidotas dārza mājiņas, uzstādītas laternas un divas vējdzirnavas ar kustīgiem spārniem.
+- Vējā kustas zāles stiebri un lapas. Virs pļavas lidinās tauriņi un bites, krīt ziedlapiņas un gaisā viz ziedputekšņi.
+- Pievienotas sūnas, iemītas takas, dobes ar reljefām vagām, silta saules gaisma, dūmaka un ēnoti gubu mākoņi.
+- Jaunajiem modeļiem gaisma un apkārtnes aizēnojums aprēķināti iepriekš. Dinamiskās ēnas koncentrētas tuvāk spēlētājam. Automātiskā grafikas pielāgošana maina arī zāles un lidojošo daļiņu skaitu.
+
 ## 1.50.0 — 2026-12-12
 - 🌸 Mežvidu sētā pārveidota pļava, ziedošas alejas, puķu dobes, gaiši žogi, vārtu rotājumi un mājiņu jumti. Dārza lauciņi paliek savās vietās.
 

@@ -1,8 +1,8 @@
 // Ziedošā sēta. Kopīga ģeometrija visām alejām, dobēm un mīkstajām ēnām.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32 } from './noise.js?v=1.50.0';
-import { canvasTexture, windTime } from './util.js?v=1.50.0';
+import { mulberry32 } from './noise.js?v=2.0.0';
+import { canvasTexture, windTime } from './util.js?v=2.0.0';
 
 function model() {
   const parts = [];
@@ -36,7 +36,32 @@ function blossomTree(colors, random) {
     }
   }
   part(new T.IcosahedronGeometry(2, 1).scale(1,.74,1), colors[2], 0, 5.45, 0);
-  return finish();
+  const crown = finish();
+  // No katra zara gala izaug lapu pāri. Lapu gali vējā kustas ātrāk.
+  const positions=[], tones=[], bend=[];
+  for (let i=0;i<96;i++) {
+    const a=(i%6)*2.4+random()*.97-.48, radius=1.98+random()*.91;
+    const h=3.52+(i%6)*.29+random()*.83;
+    const color=new T.Color(colors[1+i%3]);
+    const base = new T.Vector3(radius*Math.cos(a),h,radius*Math.sin(a));
+    const tip = base.clone().add(new T.Vector3(.48*Math.cos(a),random()*.52-.31,.48*Math.sin(a)));
+    const mid = base.clone().lerp(tip,.51);
+    const side = new T.Vector3(-.145*Math.sin(a),.12,.145*Math.cos(a));
+    const left=mid.clone().add(side), right=mid.clone().sub(side);
+    for(const v of [base,left,tip,base,tip,right,tip,left,base,right,tip,base]) {
+      positions.push(v.x,v.y,v.z);
+      tones.push(color.r,color.g,color.b);
+      bend.push(v===base ? 0 : v===tip ? 1 : .45);
+    }
+  }
+  const leaves = new T.BufferGeometry();
+  leaves.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  leaves.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+  leaves.computeVertexNormals();
+  leaves.setAttribute('bend',new T.Float32BufferAttribute(bend,1));
+  crown.deleteAttribute('uv');
+  crown.setAttribute('bend',new T.BufferAttribute(new Float32Array(crown.attributes.position.count),1));
+  return mergeGeometries([crown,leaves]);
 }
 
 function flowerBed(random) {
@@ -63,11 +88,12 @@ export function plantBorders(world, rotate) {
     // Izkliedēta gaisma zem vainaga. Kamerai pietuvojoties, paslēpj visu koku.
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * .43;');
-    shader.vertexShader = 'uniform float uWind;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+    shader.vertexShader = (tree ? 'attribute float bend;' : '') + 'uniform float uWind;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       vec3 center = (modelMatrix * instanceMatrix * vec4(0., 3.7, 0., 1.)).xyz;
       ${tree ? 'if (distance(cameraPosition, center) < 4.8) transformed = vec3(0.);' : ''}
       float phase = dot(instanceMatrix[3].xz, vec2(.37,.52));
+      ${tree ? 'transformed.y += bend * .09 * sin(phase + uWind*4. + position.z*3.) * step(.1,transformed.y);' : ''}
       transformed.x += sin(uWind * 1.45 + phase + position.y) * transformed.y * .022;
     `);
   };
@@ -91,7 +117,7 @@ export function plantBorders(world, rotate) {
     }
     const mesh = new T.InstancedMesh(geometry, material, list.length);
     list.forEach((row,i) => setup(mesh,row,i));
-    mesh.receiveShadow = material === mat;
+    mesh.castShadow = mesh.receiveShadow = material === mat;
     world.group.add(mesh);
   }
   for (let slot = 0; slot < 4; slot++) {

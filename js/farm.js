@@ -4,15 +4,15 @@
 // dažādām kultūrām starp lauciņiem paliek neliela sprauga. Augšana iet pēc pulksteņa (arī tad, kad spēle aizvērta).
 // Farm — Game papildinājums (mixin).
 import * as THREE from 'three';
-import { World, TILE, plotOf, tileToSlot, tileToCanon, gardenTile, gateSpots, rotPlot, rotPlotY, yardPart, YARD } from './world.js?v=1.50.0';
-import { buildCrop, flattenStatic } from './characters.js?v=1.50.0';
-import { buildFruitTree, buildDecor } from './props.js?v=1.50.0';
-import { WORLD_SEED, CROPS, TREES, FRUITS, DECOR } from './data.js?v=1.50.0';
-import { InstanceField } from './instancing.js?v=1.50.0';
-import { canvasTexture, makeSignBoard } from './util.js?v=1.50.0';
-import { $, toast, sfx, fmtTime } from './ui.js?v=1.50.0';
-import { inLand, cropXp, fruitXp, XP } from './garden.js?v=1.50.0';
-import { ZONES, FARM, freeGpu } from './zones.js?v=1.50.0';
+import { World, TILE, plotOf, tileToSlot, tileToCanon, gardenTile, gateSpots, rotPlot, rotPlotY, yardPart, YARD } from './world.js?v=2.0.0';
+import { buildCrop, flattenStatic } from './characters.js?v=2.0.0';
+import { buildFruitTree, buildDecor } from './props.js?v=2.0.0';
+import { WORLD_SEED, CROPS, TREES, FRUITS, DECOR } from './data.js?v=2.0.0';
+import { InstanceField } from './instancing.js?v=2.0.0';
+import { canvasTexture, makeSignBoard } from './util.js?v=2.0.0';
+import { $, toast, sfx, fmtTime } from './ui.js?v=2.0.0';
+import { inLand, cropXp, fruitXp, XP } from './garden.js?v=2.0.0';
+import { ZONES, FARM, freeGpu } from './zones.js?v=2.0.0';
 
 const CROP_IDS = Object.keys(CROPS);
 const TREE_IDS = Object.keys(TREES); // skatā koks ir kods 100 + nr.
@@ -50,10 +50,23 @@ export const Farm = {
     this.objById = new Map(W.plotObjs.map((o) => [o.id, o]));
     this.objHits = {};
     // uzartā zeme: brūna, ar vagām (pasaules koordinātēs — blakus lauciņi saplūst)
-    const soilTex = canvasTexture(128, 128, (g, w, h) => {
-      g.fillStyle = '#6e5440'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 2600; i++) { const l = 60 + Math.random() * 110; g.fillStyle = `rgba(${l},${l * 0.8 | 0},${l * 0.6 | 0},0.6)`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2); }
-      for (let y = 0; y < h; y += 16) { g.fillStyle = 'rgba(30,18,8,0.4)'; g.fillRect(0, y, w, 4); g.fillStyle = 'rgba(255,225,190,0.08)'; g.fillRect(0, y + 7, w, 5); }
+    const soilTex = canvasTexture(256, 256, (g, w, h) => {
+      const pixels = g.createImageData(w,h);
+      for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+        const i=(y*w+x)*4;
+        const ridge = Math.sin(Math.PI*y/64 + .055*Math.sin(x*.098))**2;
+        const grit = hash(x,y)*.3 + hash(x>>2,y>>2)*.24;
+        const light = .44 + ridge*.39 + grit;
+        pixels.data.set([139*light,85*light,53*light,255],i);
+      }
+      g.putImageData(pixels,0,0);
+      for(let i=0;i<320;i++) {
+        const x=hash(i,8)*w, y=hash(i,3)*h, r=hash(i,13)*2+.6;
+        g.fillStyle='rgba(45,22,12,.54)';
+        g.fillRect(x,y,r*1.6,r);
+        g.fillStyle='rgba(243,195,142,.44)';
+        g.fillRect(x,y-1,r,1);
+      }
     });
     soilTex.wrapS = soilTex.wrapT = THREE.RepeatWrapping;
     this.soilMat = new THREE.MeshStandardMaterial({ map: soilTex, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
@@ -270,11 +283,18 @@ export const Farm = {
     const pos = [], uv = [], col = [], idx = [];
     for (const e of v.t) {
       const x0 = e[0] * TILE, z0 = e[1] * TILE, wet = e[4] ? 0.68 : 1, base = pos.length / 3;
-      for (let j = 0; j <= 2; j++) for (let i = 0; i <= 2; i++) {
-        const x = x0 + i * TILE / 2, z = z0 + j * TILE / 2;
-        pos.push(x, H(x, z), z); uv.push(x / TILE, z / TILE); col.push(wet, wet, wet);
+      // Četras reljefas vagas. Ārmalas paliek zem izvēles rāmja.
+      for (let j=0;j<=8;j++) for (let i=0;i<=4;i++) {
+        const x=x0+i*TILE/4, z=z0+j*TILE/8;
+        const ridge = (j%2 && i>0 && i<4) ? .036 : 0;
+        pos.push(x,H(x,z)+ridge,z);
+        uv.push(x/TILE,z/TILE);
+        col.push(wet,wet,wet);
+        if(i<4 && j<8) {
+          const a=base+j*5+i;
+          idx.push(a,a+5,a+1,a+1,a+5,a+6);
+        }
       }
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const a = base + j * 3 + i; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

@@ -1,14 +1,15 @@
-import { plantBorders } from './bloom.js?v=1.50.0';
+import { village, gardenGround, blades, summerClouds, gardenLife } from './summer.js?v=2.0.0';
+import { plantBorders } from './bloom.js?v=2.0.0';
 import * as THREE from 'three';
-import { makeNoise2D, mulberry32 } from './noise.js?v=1.50.0';
-import { MUSHROOMS } from './data.js?v=1.50.0';
+import { makeNoise2D, mulberry32 } from './noise.js?v=2.0.0';
+import { MUSHROOMS } from './data.js?v=2.0.0';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat, smoothstep, lerp, makeTextSprite, makeSignBoard, signWood, canvasTexture, natureMaterial, leafTexture, spruceTexture, pineTexture, grassTexture, noiseTexture, windTime } from './util.js?v=1.50.0';
-import { optimizeRig, flattenStatic } from './characters.js?v=1.50.0';
-import { ZONE_HALF, ZONES, DIRS, GROUND_Y, sqDist, clampSquare, buildBorderPosts, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, ROAD_HW, FOREST, neighbour, openSides, buildTerrainFence } from './zones.js?v=1.50.0';
-import { buildGardenHouse, buildGreenhouse, buildGateArch, buildFingerpost, buildRoadSign, HOUSE } from './farmyard.js?v=1.50.0';
-import { findPlaces, placeHeight, inPlace, buildPlaces, updatePlaces, placeBerries } from './places.js?v=1.50.0';
-import { raceFrame, yardWeight, inRaceYard, inLot, buildBarriers, buildStartPad, buildRaceYard, ROAD_END } from './racetrack.js?v=1.50.0';
+import { mat, smoothstep, lerp, makeTextSprite, makeSignBoard, signWood, canvasTexture, natureMaterial, leafTexture, spruceTexture, pineTexture, grassTexture, noiseTexture, windTime } from './util.js?v=2.0.0';
+import { optimizeRig, flattenStatic } from './characters.js?v=2.0.0';
+import { ZONE_HALF, ZONES, DIRS, GROUND_Y, sqDist, clampSquare, buildBorderPosts, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, ROAD_HW, FOREST, neighbour, openSides, buildTerrainFence } from './zones.js?v=2.0.0';
+import { buildGardenHouse, buildGreenhouse, buildGateArch, buildFingerpost, buildRoadSign, HOUSE } from './farmyard.js?v=2.0.0';
+import { findPlaces, placeHeight, inPlace, buildPlaces, updatePlaces, placeBerries } from './places.js?v=2.0.0';
+import { raceFrame, yardWeight, inRaceYard, inLot, buildBarriers, buildStartPad, buildRaceYard, ROAD_END } from './racetrack.js?v=2.0.0';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
@@ -493,7 +494,11 @@ export class World {
       buildRaceYard(this, this.group);
     }
     if (M === 'forest') { this.buildVillage(); yield; buildPlaces(this); }
-    if (M === 'farm') this.buildFarmYard();
+    if (M === 'farm') {
+      this.buildFarmYard();
+      gardenLife(this);
+      this.villageReady = village(this, rotPlot).catch(e => console.warn('Sētas papildu modeļi nav pieejami', e));
+    }
     yield;
     this.buildTrees(); yield;
     this.buildRocksAndFlowers(); yield;
@@ -610,6 +615,7 @@ export class World {
 
   // nomaina reljefa materiālu uz foto faktūrām (izsauc gfx, kad faktūras ielādētas)
   usePhotoTerrain(material) {
+    if (this.mode === 'farm') material = this.summerPhoto || (this.summerPhoto = gardenGround(this, material));
     for (const t of this.terrainTiles) t.material = material;
   }
 
@@ -644,7 +650,8 @@ export class World {
     detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
     detail.repeat.set(TW / 5.25, TW / 5.25);
     detail.anisotropy = 8;
-    const material = new THREE.MeshStandardMaterial({ vertexColors: true, map: detail, roughness: 1, metalness: 0 });
+    let material = new THREE.MeshStandardMaterial({ vertexColors: true, map: detail, roughness: 1, metalness: 0 });
+    if (this.mode === 'farm') material = gardenGround(this, material);
     this.terrainBase = material;
     this.terrainTiles = [];
     for (let tz = 0; tz < TILES; tz++) for (let tx = 0; tx < TILES; tx++) {
@@ -1775,7 +1782,12 @@ export class World {
         dens *= smoothstep(TRACK_WIDTH / 2 + 0.3, TRACK_WIDTH / 2 + 1.6, this.trackDist(x, z));
         if (this.raceF && inLot(this.raceF, x, z, 0.5)) dens = 0;
         if (Math.hypot(x, z) < (this.mode === 'forest' ? PLAZA_R + 0.4 : 2.2)) dens = 0; // bruģētais tirgus laukums
-        if (this.mode === 'farm' && inYardBuilding(x, z)) dens = 0; // mājiņā un siltumnīcā zāle neaug
+        if (this.mode === 'farm') {
+          if (inYardBuilding(x, z)) dens = 0;
+          const a = Math.abs(x), b = Math.abs(z);
+          if (Math.max(a,b)>62 && Math.max(a,b)<70 && Math.abs(Math.min(a,b)-22)<1.36) dens=0;
+          if (Math.min(a,b)>11) dens *= smoothstep(.66,1.52,Math.abs(Math.max(a,b)-66+.42*Math.sin(Math.min(a,b)*.46)));
+        } // mājiņā un siltumnīcā zāle neaug
         const f = this.forest(x, z);
         dens *= 1 - Math.min(0.6, Math.max(0, f) * 2.5);
         dens *= 0.55 + 0.45 * (gnz(x * 0.08, z * 0.08) * 0.5 + 0.5);
@@ -1791,21 +1803,21 @@ export class World {
       gTex.colorSpace = THREE.SRGBColorSpace;
       gTex.magFilter = gTex.minFilter = THREE.LinearFilter; gTex.needsUpdate = true;
 
-      const COUNT = 26000, TILE = 84; // ~42 m ap spēlētāju; blīvumu maina grafikas līmenis (grassMesh.count)
+      const farm = this.mode === 'farm';
+      const COUNT = farm ? 14500 : 26000, TILE = farm ? 47 : 84; // ~42 m ap spēlētāju; blīvumu maina grafikas līmenis (grassMesh.count)
       const quads = [];
-      for (let k = 0; k < 3; k++) {
-        const farm = this.mode === 'farm';
-        const q = new THREE.PlaneGeometry(farm ? 1.05 : 0.75, farm ? .31 : .5); q.translate(0, farm ? .155 : .25, 0); q.rotateY(k * Math.PI / 3);
+      if (!farm) for (let k = 0; k < 3; k++) {
+        const q = new THREE.PlaneGeometry(0.75, .5); q.translate(0, .25, 0); q.rotateY(k * Math.PI / 3);
         quads.push(q);
       }
-      const tg = mergeGeometries(quads);
+      const tg = farm ? blades() : mergeGeometries(quads);
       const tn = tg.attributes.normal;
       for (let i = 0; i < tn.count; i++) tn.setXYZ(i, 0, 1, 0);
       const off = new Float32Array(COUNT * 4);
       const gr = mulberry32(this.seed + 62);
       for (let i = 0; i < COUNT; i++) off.set([gr() * TILE, gr() * TILE, gr() * 6.28, 0.7 + gr() * 0.7], i * 4);
       tg.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4));
-      const gm = new THREE.MeshStandardMaterial({ map: grassTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1 });
+      const gm = new THREE.MeshStandardMaterial({ map: farm ? null : grassTexture(), alphaTest: farm ? 0 : 0.45, side: THREE.DoubleSide, roughness: 1 });
       const U = { uCenter: { value: new THREE.Vector2() }, uHeightTex: { value: hTex }, uGroundTex: { value: gTex }, uGrassR: { value: 1 } };
       this.grassCenter = U.uCenter.value;
       this.grassR = U.uGrassR; // zāles lauka rādiuss (grafikas līmenis)
@@ -1825,13 +1837,14 @@ export class World {
           float cs = cos(aOff.z), sn = sin(aOff.z);
           transformed.xz = mat2(cs, -sn, sn, cs) * transformed.xz;
           transformed *= vec3(gs, gs * (0.75 + 0.5 * gc.a), gs);
-          float wk = position.y * 0.32;
+          float wk = position.y * ${farm ? '0.53' : '0.32'};
           float ph = gp.x * 0.11 + gp.y * 0.07;
           float gust = 0.6 + 0.4 * sin(uWind * 0.35 + gp.x * 0.012);
           transformed.x += (sin(uWind * 1.6 + ph) * 0.7 + sin(uWind * 3.7 + ph * 2.7) * 0.3) * wk * gust;
           transformed.z += cos(uWind * 1.3 + ph * 1.2) * 0.45 * wk * gust;
           transformed += vec3(gp.x, gh - 0.04, gp.y);
-          vGrass = gc.rgb * (1.1 + 0.25 * fract(aOff.z * 3.7));`);
+          vGrass = gc.rgb * (1.1 + 0.25 * fract(aOff.z * 3.7));
+          ${farm ? 'vGrass *= mix(vec3(.13,.21,.08), vec3(.79,.94,.33),smoothstep(.0,.27,position.y));' : ''}`);
         sh.fragmentShader = 'varying vec3 vGrass;\n' + sh.fragmentShader
           .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vGrass;')
           .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/normal\s*\*=\s*faceDirection;/g, ''));
@@ -1923,6 +1936,7 @@ export class World {
   }
 
   buildClouds() {
+    if (this.mode === 'farm') return summerClouds(this);
     const rnd = mulberry32(this.seed + 5);
     this.clouds = new THREE.Group();
     // gubu mākoņi: daudz mīkstu kamolu, gaišāka augša un pelēcīgāka, plakana apakša
