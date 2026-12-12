@@ -1,10 +1,10 @@
 // Ziedošā sēta. Kopīga ģeometrija visām alejām, dobēm un mīkstajām ēnām.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { VERSION } from './version.js?v=2.2.0';
+import { VERSION } from './version.js?v=2.3.0';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32 } from './noise.js?v=2.2.0';
-import { canvasTexture, natureMaterial } from './util.js?v=2.2.0';
+import { mulberry32 } from './noise.js?v=2.3.0';
+import { canvasTexture, natureMaterial } from './util.js?v=2.3.0';
 
 function model() {
   const parts = [];
@@ -82,6 +82,40 @@ function flowerBed(random) {
   return finish();
 }
 
+// Neregulārs bruģakmens ar slīpu, nedaudz nodilušu malu.
+function fieldstone(random) {
+  const pos=[], uv=[], col=[];
+  const base=[], rim=[], top=[];
+  const tri=(a,b,c,light)=>{
+    for (const [x,y,z] of [a,b,c]) {
+      pos.push(x,y,z);
+      uv.push(x*.29+.46,z*.29+.45);
+      col.push(light,light,light);
+    }
+  };
+  for(let i=0;i<11;i++) {
+    const a=2*Math.PI*i/11, r=.83+random()*.21;
+    const x=r*Math.cos(a), z=r*Math.sin(a), h=.33+random()*.19;
+    base.push([x,-.64,z]);
+    rim.push([x,h-.23,z]);
+    top.push([x*.83,h,z*.83]);
+  }
+  for(let i=0;i<11;i++) {
+    const j=(i+1)%11;
+    tri([0,.53,0],top[j],top[i],1);
+    tri(top[i],top[j],rim[i],.91);
+    tri(rim[i],top[j],rim[j],.84);
+    tri(rim[i],rim[j],base[i],.57);
+    tri(base[i],rim[j],base[j],.47);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function plantBorders(world, rotate) {
   const random = mulberry32(735);
   const birches = [], oaks = [], beds = [], bedShade = [], shade = [], stones = [];
@@ -143,7 +177,33 @@ export function plantBorders(world, rotate) {
     flowers.side=T.DoubleSide;
     batch(geometry || flowerBed(random),flowers,beds);
   };
-  batch(new T.CylinderGeometry(.87,1,1,7),new T.MeshLambertMaterial({color:'#e4c69b'}),stones);
+  const stoneMap=new T.TextureLoader().load('assets/tex/rock_c.jpg');
+  stoneMap.colorSpace=T.SRGBColorSpace;
+  const rockMat=new T.MeshStandardMaterial({map:stoneMap,roughness:.92,vertexColors:true});
+  const geology=mulberry32(87);
+  for(const [x,z] of stones) shade.push([x,z,0,1.51,1,1.48,.018]);
+  // Oļi gar risēm, arī pie māju takām. Zemes augstums nosaka katra oļa pamatni.
+  for(let k=0;k<4;k++) {
+    for(let i=0;i<138;i++) {
+      const t=geology()*78+3;
+      const edge=geology()<.68?2.45:.93;
+      const [x,z]=rotate(t,(geology()<.5?1:-1)*(edge+.73*(geology()-.5)),k);
+      const r=.026+.091*geology()**3;
+      stones.push([x,z,geology()*6.28,r,r*.75,r*.79,.047]);
+    }
+    for(let i=0;i<48;i++) {
+      const t=13+geology()*54;
+      const [x,z]=rotate(-66+.42*Math.sin(t*.46)+(geology()-.5)*2.62,-t,k);
+      const r=.028+geology()*.092;
+      stones.push([x,z,geology()*6.28,r,r*.47,r*.71,.008]);
+    }
+  }
+  const rockMesh=batch(fieldstone(geology),rockMat,stones);
+  rockMesh.receiveShadow=true;
+  rockMesh.name='GardenStones';
+  for(let i=0;i<stones.length;i++) {
+    rockMesh.setColorAt(i,new T.Color('#f6dfc7').multiplyScalar(.69+geology()*.66));
+  }
   const map = canvasTexture(64,64,ctx=>{
     const g=ctx.createRadialGradient(32,32,0,32,32,32);
     g.addColorStop(0,'rgba(24,22,44,.68)');

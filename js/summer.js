@@ -1,9 +1,10 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
-import { VERSION } from './version.js?v=2.2.0';
-import { mulberry32 } from './noise.js?v=2.2.0';
-import { windTime } from './util.js?v=2.2.0';
+import { VERSION } from './version.js?v=2.3.0';
+import { mulberry32 } from './noise.js?v=2.3.0';
+import { windTime } from './util.js?v=2.3.0';
 
+export const gardenSun=new T.Vector3(.39,.49,.78).normalize();
 const url = file => 'assets/garden/' + file + '?v=' + VERSION;
 function texture(file) {
   const map = new T.TextureLoader().load(url(file));
@@ -67,12 +68,22 @@ export async function village(w, rotate) {
     timber.material.map.needsUpdate=true;
     // Atstarotā debesu gaisma zem pārkarēm un vēsāka stikla atblāzma.
     timber.material.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
-        #include <emissivemap_fragment>
-        float glass=smoothstep(.017,.046,vColor.b-vColor.r);
-        totalEmissiveRadiance+=diffuseColor.rgb*vec3(.39,.42,.46);
-        totalEmissiveRadiance+=glass*vec3(.058,.093,.117);
-      `);
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          float glazed=1.-step(.038,vMapUv.y);
+          float glass=glazed*step(vColor.r,vColor.b);
+          roughnessFactor=mix(roughnessFactor,.115,glass);
+        `)
+        .replace('#include <metalnessmap_fragment>',`
+          #include <metalnessmap_fragment>
+          metalnessFactor=mix(metalnessFactor,.54,glass);
+        `)
+        .replace('#include <emissivemap_fragment>',`
+          #include <emissivemap_fragment>
+          totalEmissiveRadiance+=diffuseColor.rgb*vec3(.265,.294,.336);
+          totalEmissiveRadiance+=glass*vec3(.026,.046,.06)+(glazed-glass)*vec3(1.7,.69,.14);
+        `);
     };
 
   }
@@ -162,28 +173,54 @@ export function paintShade(w, trees) {
     ctx.fillStyle=grad;
     ctx.fillRect(x-r,z-r,2*r,2*r);
   }
+  // Vienā saules virzienā projicē žogus, vainagus, stumbrus un jumtus.
+  const dx=-gardenSun.x/gardenSun.y, dz=-gardenSun.z/gardenSun.y;
+  function line(a,b,width,alpha) {
+    ctx.strokeStyle='rgba(0,0,0,'+alpha+')';
+    ctx.lineWidth=width;
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    ctx.stroke();
+  }
   for(const [x,z,,s] of trees) {
-    pool(x,z,s*2.7,.32);
-    for(let i=0;i<36;i++) {
-      const a=random()*6.28, d=Math.sqrt(random())*3.1;
-      pool(x+s*(d*Math.cos(a)-3.9),z+s*(d*Math.sin(a)+4.65),s*(.55+random()*1.23),.24);
+    pool(x,z,s*2.35,.43);
+    line([x,z],[x+dx*4.3*s,z+dz*4.3*s],.31*s,.56);
+    for(let i=0;i<60;i++) {
+      const a=random()*6.28, d=Math.sqrt(random())*2.85;
+      const h=3.6+random()*3.05;
+      pool(x+s*(d*Math.cos(a)+dx*h),z+s*(d*Math.sin(a)+dz*h),s*(.24+random()*1.04),.41);
     }
   }
-  for (const b of w.yardBuildings) {
-    ctx.save();
-    ctx.translate(b.x,b.z);
-    ctx.rotate(-b.ry);
-    ctx.fillStyle='rgba(0,0,0,.5)';
-    ctx.fillRect(-3.42,-2.48,6.84,4.96);
-    ctx.restore();
-    for(let i=0;i<8;i++) {
-      ctx.save();
-      ctx.translate(b.x-i*.41,b.z+i*.49);
-      ctx.rotate(-b.ry);
-      ctx.fillStyle='rgba(0,0,0,.138)';
-      ctx.fillRect(-3.6,-2.74,7.2,5.48);
-      ctx.restore();
+  for (const [x0,z0,x1,z1] of w.fenceSpans) {
+    for(const h of [.45,.85]) {
+      line([x0+h*dx,z0+h*dz],[x1+h*dx,z1+h*dz],.135,.38);
     }
+    line([x0,z0],[x0+dx,z0+dz],.19,.47);
+  }
+  for (const b of w.yardBuildings) {
+    const point=(x,z,h)=>[b.x+x*Math.cos(b.ry)+z*Math.sin(b.ry)+dx*h,
+      b.z-x*Math.sin(b.ry)+z*Math.cos(b.ry)+dz*h];
+    const corners=(x,h,d)=>[point(-x,-d,h),point(x,-d,h),point(x,d,h),point(-x,d,h)];
+    const base=corners(3.2,0,2.3), eaves=corners(3.78,2.27,2.81);
+    const ridge=corners(3.78,4.63,.02);
+    ctx.beginPath();
+    const poly=points=>{
+      const area=points.reduce((sum,[x,z],i)=>sum+x*points[(i+1)%points.length][1]-z*points[(i+1)%points.length][0],0);
+      if(area<0) points.reverse();
+      ctx.moveTo(...points[0]);
+      for(const q of points.slice(1)) ctx.lineTo(...q);
+      ctx.closePath();
+    };
+    poly(base.slice());
+    poly(eaves.slice());
+    for(const [lo,hi] of [[base,eaves],[eaves,ridge]]) for(let i=0;i<4;i++) {
+      const j=(i+1)%4;
+      poly([lo[i],lo[j],hi[j],hi[i]]);
+    }
+    ctx.fillStyle='rgba(0,0,0,.68)';
+    ctx.fill();
+    pool(b.x,b.z,5.1,.38);
   }
   texture.needsUpdate=true;
 }
@@ -210,30 +247,38 @@ export function gardenGround(w,source,road=false) {
       float outer=max(yardPos.x,yardPos.y);
       vec3 mossTex=texture2D(moss,lawn*.19).rgb;
       float spotted=texture2D(moss,lawn*.039).g;
+      vec3 flecks=texture2D(loam,lawn*.91).rgb;
+      float patches=texture2D(moss,lawn*.012+vec2(.34,.53)).g;
       vec3 soilTex=texture2D(loam,lawn*.225).rgb;
       float occlusion=texture2D(orchardLight,lawn/204.8+.5).r;
       float field=1.-smoothstep(80.,94.,outer);
       ${road ? `
-        float rut=abs(abs(vMapUv.x-.5)-.2);
-        float track=1.-smoothstep(.028,.121,rut+.08*(mossTex.g-.2));
-        vec3 earth=mix(diffuseColor.rgb,soilTex*vec3(1.48,1.26,.98),.47);
-        earth*=1.08-.23*track+.32*(spotted-.25);
-        float strip=(1.-smoothstep(.015,.115,abs(vMapUv.x-.5)))*smoothstep(.1,.42,spotted);
-        diffuseColor.rgb=mix(earth,mossTex*.91,strip*.72);
+        float lateral=abs(vMapUv.x-.5+.056*(spotted-.25));
+        float rut=abs(lateral-.205+.026*(mossTex.g-.2));
+        float track=1.-smoothstep(.028,.127,rut+.075*(mossTex.g-.2));
+        float crossing=1.-smoothstep(1.3,3.8,outer);
+        vec3 earth=soilTex*vec3(1.37,1.22,1.08)+vec3(.052,.031,.013);
+        earth*=.83+.47*spotted+flecks.r*.53;
+        earth=mix(earth,earth*vec3(.73,.68,.59),track*(1.-crossing));
+        float strip=(1.-smoothstep(.021,.119,lateral))*smoothstep(.07,.38,spotted)*(1.-crossing);
+        float edge=smoothstep(.33,.51,lateral+.13*(mossTex.g-.28));
+        diffuseColor.rgb=mix(earth,mossTex*vec3(.74,.82,.59),max(strip*.84,edge));
         diffuseColor.a*=smoothstep(.004,.116,min(vMapUv.x,1.-vMapUv.x)+.14*(mossTex.g-.27));
       ` : `
         float margin=min(abs(verge-9.),abs(outer-81.));
         float shade=(1.-smoothstep(.15,2.4,margin+mossTex.g*2.))*smoothstep(5.,9.,verge);
         float path=abs(outer-66.+.42*sin(verge*.46)+.79*(spotted-.25));
-        float trail=(1.-smoothstep(.32,1.46,path+1.15*(mossTex.g-.21)))*smoothstep(11.,16.,verge);
+        float trail=(1.-smoothstep(.41,1.4,path+1.15*(mossTex.g-.21)+.36*(flecks.g-.23)))*smoothstep(11.,16.,verge);
         vec3 lawnColor=diffuseColor.rgb*vec3(1.09,1.04,.91);
         lawnColor=mix(lawnColor,mossTex*vec3(.81,.8,.67),.24+.47*shade);
-        lawnColor*=.83+.58*spotted;
-        vec3 earth=soilTex*vec3(1.65,1.43,1.12)+vec3(.082,.045,.02);
+        lawnColor*=mix(vec3(.69,.78,.81),vec3(1.38,1.09,.77),smoothstep(.085,.44,patches));
+        lawnColor*=.81+.69*spotted;
+        lawnColor=mix(lawnColor,lawnColor*vec3(1.65,1.23,.82),smoothstep(.32,.54,spotted));
+        vec3 earth=(soilTex*vec3(1.39,1.2,1.04)+vec3(.062,.04,.02))*(.84+.54*flecks.g);
         vec3 meadow=mix(lawnColor,earth,trail*.93);
         diffuseColor.rgb=mix(diffuseColor.rgb,meadow,field*smoothstep(1.9,3.8,verge));
       `}
-      diffuseColor.rgb*=mix(vec3(.48,.53,.62),vec3(1.),occlusion);
+      diffuseColor.rgb*=mix(vec3(.26,.33,.46),vec3(1.),occlusion);
     `);
   };
   return mat;
@@ -243,8 +288,8 @@ export function blades() {
   const p = [];
   for (let i=0;i<9;i++) {
     const a=i*2.4, x=Math.cos(a), z=Math.sin(a), r=.14+.31*(i%4)/3;
-    const h=.16+.073*Math.sin(i*1.72+1)**2+.056*(i%3);
-    p.push(x*r-z*.031,0,z*r+x*.031, x*r+z*.031,0,z*r-x*.031, x*(r+.14),h,z*(r+.14));
+    const h=.104+.123*Math.sin(i*1.72+1)**2+.039*(i%3);
+    p.push(x*r-z*.020,0,z*r+x*.020, x*r+z*.020,0,z*r-x*.020, x*(r+.14),h,z*(r+.14));
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(p,3));

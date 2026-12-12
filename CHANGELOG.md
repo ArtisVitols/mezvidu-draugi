@@ -1,5 +1,10 @@
 # Izmaiņu žurnāls
 
+## 2.3.0 — 2026-12-12
+- Mežvidu sētas mājiņām izbūvēti jumta logi, pievienotas puķu kastes, durvju rokturi un lieveņa lukturi. Logu stikli un koka rāmji tagad gaismu atstaro atšķirīgi.
+- Takās un ceļmalās redzami oļi un laukakmeņi. Zāles stiebru augstums un krāsa mainās pa pļavu.
+- Pēcpusdienas saules gaismā koki, žogi un ēkas met garākas ēnas, arī zemākajā grafikas līmenī.
+
 ## 2.2.0 — 2026-12-12
 - Mežvidu sētā dārza mājiņām ir koka apšuvums, akmens pamati, slēģi, lievenis un dakstiņu jumts. Ieejot mājiņā, joprojām var redzēt telpu no augšas.
 - Gar dārzu žogiem zied pīpenes un lupīnas, bet uz vārtu koka režģa aug vīteņi.

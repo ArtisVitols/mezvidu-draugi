@@ -31,3 +31,9 @@ blender -b --factory-startup --python-exit-code 1 -P tools/homestead.py
 ```
 
 Skripts aprēķina virsotņu apkārtnes aizēnojumu ar Blender staru pārbaudēm. Faktūrā koka šķiedra un akmens graudi aizņem atsevišķas joslas. Blender failā krāsas reizina mezgli, bet glTF modelī tās pašas krāsas atrodas atribūtā COLOR_0 līdzās pamatkrāsas faktūrai. Spēle ielādē `assets/garden/homestead.glb.gz`, izmanto vienu TimberCottage ģeometriju visām četrām mājiņām un Wildflowers ģeometriju puķu dobēm. Ja modelis nav pieejams, paliek iepriekšējās versijas fasāde un puķes. Mājiņas lokālā +X ass iet caur durvīm, kuru platums ir 1,2 m. Telpas izskatu un sadursmes pārvalda spēle.
+
+### Mājiņas materiāli no 2.3.0
+
+Blender modelī `tools/homestead.py` stiklam un lieveņa luktura stiklam rezervē neitrālu faktūras joslu (UV koordināta V = 0,982). Pēc glTF eksporta tā atrodas pie V = 0,018. Spēle to atlasa pēc V < 0,038 un atšķir vēso logu stiklu no siltā luktura pēc virsotnes krāsas. Mainot UV izklājumu, jāpārbauda arī `js/summer.js` un lieveņa tuvplāns `tools/tests/garden.mjs`.
+
+`gardenSun` nosaka gan saules virzienu, gan koku, ēku un žogu projekciju uz zemes. Pārbaudot ēnas, apskati krustojumu, vārtus un mājiņu abos pārbaudes režīmos.

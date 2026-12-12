@@ -31,7 +31,9 @@ for cx,cy in [(92,93),(240,168),(367,56),(430,131)]:
     grain+=dy*2*np.exp(-(dx**2+dy**2)/130)
 lum=.74+.085*np.sin(grain*.89)+.051*np.sin(grain*2.9)+noise*.042
 lum-=.16*np.maximum(0,np.cos(grain*.31))**12
-lum[y>=200]=(.73+noise*.095)[y>=200]
+patina=.075*np.sin(x*.061+np.sin(.12*y))+.048*np.sin(.32*x+.14*y)
+lum[y>=200]=(.76+noise*.088+patina)[y>=200]
+lum[246:,:]=.96
 pixels=np.ones((256,512,4),dtype=np.float32)
 pixels[:,:,:3]=np.clip(lum[:,:,None],.14,1)
 img=bpy.data.images.new('Pine and stone',width=512,height=256)
@@ -75,6 +77,10 @@ class Model:
         self.v.extend(points)
         self.faces.append(tuple(range(start,len(self.v))))
         self.colors.append(color)
+        # Reserve a neutral UV strip for the reflective panes and pendant.
+        if color in (0x394846,0x5c7475,0x86a2a3,0x3e565c,0x829ba5,0xffc15e):
+            self.uv.extend([(.5,.982)]*len(points))
+            return
         axis=max((q-p for p,q in zip(points,points[1:]+points[:1])),key=lambda d:d.length_squared).normalized()
         normal=(points[1]-points[0]).cross(points[2]-points[0]).normalized()
         side=normal.cross(axis)
@@ -82,7 +88,7 @@ class Model:
         across=[side.dot(p) for p in points]
         off=u(0,1)
         bottom=u(.79,.81) if rock else u(.02,.38)
-        scale=min(.93,(.17 if rock else .36)/max(.001,max(across)-min(across)))
+        scale=min(.93,(.132 if rock else .36)/max(.001,max(across)-min(across)))
         self.uv.extend((a*.49+off,bottom+(b-min(across))*scale) for a,b in zip(along,across))
     def box(self,color,center,dims,rot=(0,0,0),rock=False):
         mat=Euler(rot).to_matrix()
@@ -184,9 +190,9 @@ for s in [-1,1]:
     for j in range(10):
         for i in range(26):
             d=(j+.5)*.357
-            box(rng.choice(clay),((i-12.5)*.284,*slope(d,.087)),(.281,.396,.061),(-s*(ang-.085),0,0),True)
+            box(rng.choice(clay),((i-12.5)*.284,*slope(d,.087)),(.283,.399,.055),(-s*(ang-.085),0,0),True)
     for i in range(-13,14):
-        box(0xa65236,(i*.284,*slope(1.79,.132)),(.052,3.59,.047),(-s*ang,0,0),True)
+        rod(rng.choice(clay),(i*.284,*slope(.02,.117)),(i*.284,*slope(3.58,.117)),.046,6)
     for i in range(-5,6):
         box(pine,(i*.68,*slope(3.21,-.138)),(.104,.81,.132),(-s*ang,0,0))
     for x in [-3.73,3.73]:
@@ -220,6 +226,72 @@ for i in range(7): box(pine,(3.32+i*.174,0,.083),(.166,1.97,.106))
 box(0x9b9182,(4.69,0,.042),(.51,1.86,.098),rock=True)
 box(dark,(0,0,.044),(6.37,4.52,.092))
 rod(0x903d26,(3.14,0,2.964),(4.59,0,2.964),.088,8)
+# Two gabled dormers. Their cheeks terminate inside the main roof.
+for side in [-1,1]:
+    cx=.38 if side<0 else 1.16
+    def dormer(x,y,z):
+        return (cx+x,side*y,z)
+    box(dark,dormer(0,1.58,3.37),(1.59,1.28,1.02))
+    for j in range(-6,7):
+        z=4.405-abs(j)*.093
+        box(rng.choice(boards),dormer(.123*j,2.24,(z+2.86)*.5),(.12,.07,z-2.86))
+    box(iron,dormer(0,2.285,2.824),(1.72,.14,.196),(-side*ang,0,0))
+    box(cream,dormer(0,2.29,3.48),(1.06,.08,.914))
+    for s in [-1,1]:
+        for j in range(2):
+            box([0x3e565c,0x829ba5][j],dormer(s*.241,2.34,3.286+j*.386),(.44,.033,.352))
+        for j in range(7):
+            box(rng.choice(boards),dormer(.788*s,1.54,2.91+j*.145),(.069,1.34,.137))
+        box(cream,dormer(.78*s,2.266,3.35),(.086,.145,.9))
+        box(dark,dormer(.456*s,1.53,4.14),(1.18,2.06,.09),(0,s*.627,0))
+        for j in range(4):
+            box(rng.choice(clay),dormer(s*(.126+j*.241),1.53,4.444-j*.175),
+                (.334,2.04,.079),(0,s*.55,0),True)
+        box(cream,dormer(.478*s,2.571,4.122),(1.25,.072,.118),(0,s*.627,0))
+    rod(0x9a4933,dormer(0,.52,4.534),dormer(0,2.64,4.534),.082,7)
+    box(trim,dormer(0,2.34,2.999),(1.23,.3,.088))
+
+# Zinc flashing, flues, porch pendant and lever.
+for x in [-2.006,-1.7]:
+    rod(0x8c4a31,(x,.64,5.27),(x,.64,5.55),.107,10)
+    rod(iron,(x,.64,5.52),(x,.64,5.588),.135,10)
+rod(iron,(3.94,0,2.72),(3.94,0,2.416),.018)
+rod(iron,(3.94,0,2.45),(3.94,0,2.395),.128,8)
+rod(0xffc15e,(3.94,0,2.18),(3.94,0,2.4),.088,8)
+rod(iron,(3.94,0,2.148),(3.94,0,2.191),.107,8)
+for i in range(4):
+    a=pi*.5*i
+    x,y=3.94+.091*cos(a),.091*sin(a)
+    rod(iron,(x,y,2.18),(x,y,2.4),.009,4)
+rod(0xb39455,(4.1,.61,1.06),(4.1,.54,1.06),.029,6)
+rod(0xb39455,(4.1,.54,1.06),(3.96,.54,1.06),.021,6)
+
+# Planters with trailing foliage. The flower heads are grouped for small screens.
+for s in [-1,1]:
+    box(dark,(3.41,s*1.5,.602),(.33,1.04,.213))
+    for z in [.526,.647]:
+        box(pine,(3.59,s*1.5,z),(.066,1.119,.11))
+    for edge in [-.494,.494]:
+        box(pine,(3.42,s*1.5+edge,.599),(.395,.059,.245))
+        box(iron,(3.52,s*1.5+edge*.72,.501),(.236,.043,.088))
+    for j in range(32):
+        p=V((u(3.45,3.61),s*1.5+u(-.46,.46),.714))
+        a=j*2.4
+        axis=V((cos(a),sin(a),0))
+        cross=V((-sin(a),cos(a),0))
+        tip=p+axis*.137+V((.038,0,u(.11,.246)))
+        cottage.face([p,tip-cross*.078,tip+axis*.071,tip+cross*.078],
+                     rng.choice([0x609341,0x39612c,0x6a872e]))
+        if j%2: continue
+        tip=tip+V((.051,0,.079))
+        rod(0x47702e,p,tip,.008,3)
+        tone=rng.choice([0xde3749,0xff7367,0xfff6df])
+        for k in range(5):
+            a=k*2*pi/5
+            d=V((-.037*cos(a),.072*sin(a),.061*cos(a)))
+            b=V((.023*sin(a),.038*cos(a),-.032*sin(a)))
+            cottage.face([tip,tip+d+b,tip+d*1.31,tip+d-b],tone)
+
 house=cottage.build('TimberCottage')
 
 # A single reusable clump of meadow grasses, daisies and blue lupines.
