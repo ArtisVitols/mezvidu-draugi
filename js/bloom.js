@@ -1,10 +1,10 @@
 // Ziedošā sēta. Kopīga ģeometrija visām alejām, dobēm un mīkstajām ēnām.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { VERSION } from './version.js?v=2.3.0';
+import { VERSION } from './version.js?v=2.4.0';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32 } from './noise.js?v=2.3.0';
-import { canvasTexture, natureMaterial } from './util.js?v=2.3.0';
+import { mulberry32 } from './noise.js?v=2.4.0';
+import { canvasTexture, natureMaterial } from './util.js?v=2.4.0';
 
 function model() {
   const parts = [];

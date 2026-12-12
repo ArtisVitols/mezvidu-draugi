@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { ANIMALS, FUR_COLORS, SHIRT_COLORS } from './data.js?v=2.3.0';
-import { loadSave, writeSave, lastProfileName, listProfiles, hasSave, carryOver, listGames, rememberGame, lastGameId, newGameId, FIRST_GAME } from './save.js?v=2.3.0';
-import { buildAnimal } from './characters.js?v=2.3.0';
-import { Net, randomCode } from './net.js?v=2.3.0';
-import { Game } from './game.js?v=2.3.0';
-import { $, initAudio, toast } from './ui.js?v=2.3.0';
-import { VERSION, BUILD_DATE } from './version.js?v=2.3.0';
+import { catalogueReady } from './assets.js?v=2.4.0';
+import { ANIMALS, FUR_COLORS, SHIRT_COLORS } from './data.js?v=2.4.0';
+import { loadSave, writeSave, lastProfileName, listProfiles, hasSave, carryOver, listGames, rememberGame, lastGameId, newGameId, FIRST_GAME } from './save.js?v=2.4.0';
+import { buildAnimal } from './characters.js?v=2.4.0';
+import { Net, randomCode } from './net.js?v=2.4.0';
+import { Game } from './game.js?v=2.4.0';
+import { $, initAudio, toast } from './ui.js?v=2.4.0';
+import { VERSION, BUILD_DATE } from './version.js?v=2.4.0';
 
 const EMOJI = { lacis: '🐻', lapsa: '🦊', zakis: '🐰', kakis: '🐱', cuka: '🐷', suns: '🐶', varde: '🐸', pile: '🦆' };
 let save = null;
@@ -237,6 +238,7 @@ async function launch(net, code, game, fresh) {
   progress(0, 'Veidojam pasauli…');
   await new Promise((r) => setTimeout(r, 50));
   try {
+    await Promise.race([catalogueReady, new Promise(resolve => setTimeout(resolve, 1200))]);
     const g = new Game({ save, net, roomCode: code, game });
     await g.init(progress);
     $('menu').classList.add('hidden');

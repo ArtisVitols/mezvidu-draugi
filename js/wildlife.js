@@ -2,10 +2,10 @@
 // Dzīvo ap spēlētāju (katram savi, nav tīklā): parādās nejaušās piemērotās vietās 10–90 m attālumā, pazūd, kad aizej tālu.
 // Vardes lec un kurkst, ielec ūdenī; pīles peld pa strautu; zaķi un stirnas ganās un aizbēg; stārķi brien pa purvu; tauriņi lido pļavās.
 import * as THREE from 'three';
-import * as A from './assets.js?v=2.3.0';
-import { WATER_Y } from './world.js?v=2.3.0';
-import { canvasTexture } from './util.js?v=2.3.0';
-import { sfx } from './ui.js?v=2.3.0';
+import * as A from './assets.js?v=2.4.0';
+import { WATER_Y } from './world.js?v=2.4.0';
+import { canvasTexture } from './util.js?v=2.4.0';
+import { sfx } from './ui.js?v=2.4.0';
 
 const TAU = Math.PI * 2;
 // n — cik vienlaikus, near/far — kur parādās (m no spēlētāja), out — kur pazūd
@@ -18,30 +18,7 @@ const KINDS = {
   taurenis: { n: 12, near: 4, far: 30, out: 42 },
 };
 
-const geoCache = {};
-function kitGeo(key, fn) { if (!geoCache[key]) { const k = new A.Kit(700 + key.length); fn(k, A.G); geoCache[key] = k.geometry(); } return geoCache[key]; }
-// varde (skatās uz +z)
-const frogGeo = () => kitGeo('varde', (k, G) => {
-  k.add(G.sph(0.12, 12, 9), '#4f9a34', { p: [0, 0.1, 0], s: [1, 0.68, 1.25], rough: 0.35, fc: (c) => (Math.sin(c.x * 60) * Math.sin(c.z * 50) > 0.75 ? '#3a7a28' : null) });
-  k.add(G.sph(0.1, 10, 8), '#e0d878', { p: [0, 0.07, 0.03], s: [0.95, 0.5, 1.15], rough: 0.5 });
-  for (const s of [-1, 1]) {
-    k.add(G.sph(0.045, 9, 7), '#5aa83a', { p: [s * 0.065, 0.17, 0.08], rough: 0.3 });
-    k.add(G.sph(0.028, 8, 6), '#1a1a14', { p: [s * 0.075, 0.185, 0.105], rough: 0.1 });
-    k.add(G.sph(0.06, 8, 6), '#4a9030', { p: [s * 0.11, 0.06, -0.08], s: [0.6, 0.55, 1.45], rough: 0.4 });
-    k.add(G.sph(0.03, 6, 5), '#4a9030', { p: [s * 0.13, 0.02, 0.03], s: [1.4, 0.5, 1.6], rough: 0.4 });
-    k.add(G.cyl(0.018, 0.02, 0.08, 5), '#4a9030', { p: [s * 0.08, 0.03, 0.1], rough: 0.4 });
-  }
-  k.add(G.box(0.08, 0.008, 0.01), '#2a4a1a', { p: [0, 0.1, 0.15] });
-});
-// pīle (skatās uz +z, ūdens līmenis y 0)
-const duckGeo = () => kitGeo('pile', (k, G) => {
-  k.add(G.sph(0.2, 12, 9), '#8a6a4a', { p: [0, 0.08, 0], s: [1, 0.7, 1.45], rough: 0.7, fc: (c) => (c.y > 0.12 && Math.abs(c.x) > 0.1 ? '#6a5038' : null) });
-  k.add(G.cone(0.12, 0.2, 8), '#4a3a2a', { p: [0, 0.14, -0.3], r: [-Math.PI / 2 - 0.5, 0, 0], s: [1, 1, 0.5], rough: 0.7 });
-  k.add(G.cyl(0.06, 0.08, 0.18, 8), '#ffffff', { p: [0, 0.2, 0.2], r: [0.4, 0, 0], rough: 0.6 });
-  k.add(G.sph(0.1, 10, 8), '#2a7a4a', { p: [0, 0.32, 0.25], s: [0.9, 0.95, 1.1], rough: 0.25 });
-  k.add(G.rbox(0.09, 0.03, 0.12, 0.012), '#f2b81a', { p: [0, 0.3, 0.37], rough: 0.4 });
-  for (const s of [-1, 1]) k.add(G.sph(0.018, 6, 5), '#101010', { p: [s * 0.065, 0.35, 0.3], rough: 0.1 });
-});
+import { geoCache, frogGeo, duckGeo } from './field.js?v=2.4.0';
 // tauriņa spārns (vienā pusē, pie ķermeņa x 0)
 let wingT = null;
 const wingGeo = () => {

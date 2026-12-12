@@ -4,6 +4,34 @@
 
 This document records what shipped, why it looks this way, and how to reproduce it. The [player guide](README.md) and [release notes](CHANGELOG.md) are in Latvian. The [model guide](tools/garden.md) covers export formats and file regeneration. Android has a separate implementation on `godot-android` with its own version numbers.
 
+## Web 2.4.0 · Shared object library
+
+![Fox, bear, cat and hare in the browser model test](docs/garden/2.4-animals.png)
+
+The [coverage list](tools/coverage.json) maps 212 shared catalogue entries and 22 adventure models to 225 mesh layouts, including separate glass, clothing, fruit and accessory parts. The screenshot shows the neutral pose in Three.js. The first preview showed a gap between paws and legs. The revised legs taper from thigh to ankle and overlap the paw through the knee joint. Smaller layered eyes replace the white dots and pink cheeks. The characters retain their upright stance and exaggerated heads.
+
+**Method.** Node runs the existing Three.js builders in their bind pose. Blender 5.3.1 reconstructs each mesh, varies its surface, casts short rays against the mesh to bake occlusion, and grows tapered strands on selected animal and plant vertices. The [Blender file](tools/catalogue.blend) is an inspection grid of the processed geometry with baked vertex colour. Changes to the game come from the scripts. Editing the grid by hand does not update the web pack.
+
+The web game keeps its animation controllers, labels, colours and indices. A compressed file carries local displacements, shading and additional triangles. Each triangle follows the skin and wind weights of its anchor. Blender also generates a tile containing fibre, grain and pore patterns. The standard material selects a pattern using roughness and samples it in local space. This approximation can stretch on angled faces. Both downloads together add 1,460,697 bytes. The browser requests them during the menu. Launch waits up to 1.2 seconds for the mesh pack. Models built before it loads keep their base geometry for that instance.
+
+**Limits.** This is a batch refinement of the shared library. Vehicles, buildings and props still have their original silhouettes. The bake does not cover every custom outfit combination, procedural object in winter, adventure or racing, dynamic terrain or individually generated map decorations. Existing garden Blender scenery has its own export pipeline below.
+
+### Rebuild and test
+
+Use the same Three.js r160 module as the import map, saved locally with an mjs extension. Run from the repository root.
+
+```sh
+node tools/catalogue.mjs /tmp/three.mjs /tmp/models
+blender -b --factory-startup --python-exit-code 1 -P tools/catalogue.py -- /tmp/models
+blender -b --factory-startup --python-exit-code 1 -P tools/surfaces.py
+```
+
+With a local server, playwright-core and Chromium, run the following command. The test checks the live builders against the manifest, verifies positions change, checks indices and skin attribute lengths, and captures the four characters above.
+
+```sh
+URL=http://127.0.0.1:8797/ CHROME=/path/to/chrome SHOTS=/tmp node tools/tests/catalogue.mjs
+```
+
 ## The same cottage through five releases
 
 | 1.49.0 · Original web scene | 2.0.0 · First Blender exterior details |

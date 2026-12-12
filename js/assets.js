@@ -1,7 +1,7 @@
 // 🧸 Jaunie 3D objekti (2.0 komplekts, 1.37.0): viens kopīgs materiāls (toyMaterial), katrs objekts — viens tīkls.
 // Izveidots ar dizaina AI no katalogs.html; spēles moduļi (characters, props, vehicles, bus, farmyard, market) pārsūta savus build* šeit.
 // Mežvidu Draugi — 3D asset kit v2 (three.js r160). Generated 2026-11-20.
-// Usage: import * as A from './mezvidu-assets.js?v=2.3.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
+// Usage: import * as A from './mezvidu-assets.js?v=2.4.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
 import * as THREE from 'three';
 
 // =====================================================================
@@ -16,7 +16,7 @@ import * as THREE from 'three';
 export const MZ = {
   time: { value: 0 },   // advance each frame: MZ.time.value += dt  (wind sway)
   wind: { value: 1 },   // wind strength multiplier
-  rim: { value: 0.32 }, // soft rim light strength (toy look)
+  rim: { value: 0.055 }, // soft rim light strength (toy look)
   lite: false,          // true before building → Lambert shading for weak phones
 };
 
@@ -37,6 +37,13 @@ export { V, smooth };
 
 // ---------- shared material ----------
 const _mats = new Map();
+const surface = { value: null };
+if (typeof window !== 'undefined') {
+  new THREE.TextureLoader().load(new URL('../assets/surfaces.png',import.meta.url).href, tex => {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    surface.value = tex;
+  });
+}
 /**
  * The one material every asset uses. Per-vertex attributes drive it:
  *  color (vec3)   albedo
@@ -96,6 +103,20 @@ totalEmissiveRadiance += diffuseColor.rgb * vPbr.z;`)
 roughnessFactor = vPbr.x;`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 metalnessFactor = vPbr.y;`);
+    if (!opts.lite) {
+      sh.uniforms.uSurface = surface;
+      sh.vertexShader = 'varying vec2 vSurface;\n' + sh.vertexShader.replace('vPbr = pbr;', `
+vPbr = pbr;
+vSurface = (position.xy + position.z * vec2(.63,.39)) * mix(1.2,3.8,step(.86,pbr.x));`);
+      f = 'varying vec2 vSurface; uniform sampler2D uSurface;\n' + f.replace('#include <color_fragment>', `
+#include <color_fragment>
+vec3 texelDetail = texture2D(uSurface,vSurface).rgb;
+float textureValue = mix(texelDetail.b,texelDetail.g,smoothstep(.64,.8,vPbr.x));
+textureValue = mix(textureValue,texelDetail.r,smoothstep(.84,.88,vPbr.x));
+float response = smoothstep(.32,.68,vPbr.x) * (1.0-vPbr.y) * (1.0-saturate(vPbr.z));
+float detail = (textureValue-.5)*response;
+diffuseColor.rgb *= 1.0 + detail*.68;`).replace('roughnessFactor = vPbr.x;', 'roughnessFactor = clamp(vPbr.x + detail*.24, .06, 1.);');
+    }
     sh.fragmentShader = f;
   };
   m.customProgramCacheKey = () => 'mztoy2' + (opts.lite ? 'L' : 'S');
@@ -374,6 +395,7 @@ export class Kit {
     const meshes = [];
     for (const [key, B] of Object.entries(ch)) {
       if (!B.pos.length) continue;
+      refineKit(B, name);
       const geo = bufToGeo(B, skinned);
       let mesh;
       if (skinned) {
@@ -402,6 +424,60 @@ export class Kit {
   }
 }
 function newBuf() { return { pos: [], nor: [], col: [], pbr: [], sway: [], si: [], sw: [], idx: [] }; }
+// Download alongside the menu. A slow connection keeps the original meshes.
+let refinements = {};
+export let catalogueReady = Promise.resolve();
+if (typeof window !== 'undefined' && typeof DecompressionStream !== 'undefined') {
+  const url = new URL('../assets/catalogue.json.gz', import.meta.url);
+  url.search = new URL(import.meta.url).search;
+  catalogueReady = fetch(url).then(async response => {
+    if (!response.ok) throw Error(response.status);
+    const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+    refinements = await new Response(stream).json();
+  }).catch(error => console.warn('3D catalogue', error));
+}
+function unpack(s) {
+  return Int8Array.from(atob(s), c => c.charCodeAt(0));
+}
+function applyModel(B, model) {
+  const [scale, xyz, light, detail] = model;
+  const delta = typeof xyz === 'string' ? model[1] = unpack(xyz) : xyz;
+  const ao = typeof light === 'string' ? model[2] = unpack(light) : light;
+  const tips = typeof detail === 'string' ? model[3] = unpack(detail) : detail;
+  for (let j=0; j<B.pos.length; ++j) {
+    B.pos[j] += delta[j]*scale;
+    B.col[j] *= (ao[Math.floor(j/3)] & 255)/255;
+  }
+  for (let j=0; j<tips.length; j+=11) {
+    const source = (tips[j]&255) + (tips[j+1]&255)*256;
+    const start = B.pos.length/3;
+    B.idx.push(start,start+1,start+2);
+    for (let v=0; v<3; v++) {
+      for (let a=0; a<3; a++) {
+        const k = source*3+a;
+        B.pos.push(B.pos[k]+.001*tips[j+2+3*v+a]);
+        B.nor.push(B.nor[k]);
+        B.col.push(B.col[k]*(v===2?1.18:.78));
+        B.pbr.push(B.pbr[k]);
+      }
+      B.sway.push(B.sway[source]);
+      for (let a=0; a<4; a++) {
+        B.si.push(B.si[source*4+a]);
+        B.sw.push(B.sw[source*4+a]);
+      }
+    }
+  }
+}
+// Geometry keys ignore paint, clothing colours and skeleton animation.
+function refineKit(B, name) {
+  let hash = B.idx.length;
+  const stride = Math.max(1, Math.floor(B.pos.length / 128));
+  for (let i=0; i<B.pos.length; i+=stride)
+    hash = Math.imul(hash ^ Math.round(B.pos[i]*10000), 16777619);
+  const id = B.pos.length/3 + '-' + (hash>>>0).toString(36);
+  globalThis.captureKit?.(id,name,B);
+  if (refinements[id]) applyModel(B, refinements[id]);
+}
 function bufToGeo(B, skinned) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
@@ -625,7 +701,7 @@ export function buildAnimal({ animal = 'lacis', fur = null, shirt = '#d23b3b', h
   // ---- arms ----
   const arms = [];
   for (const s of [-1, 1]) {
-    const sh = k.group(s < 0 ? 'shR' : 'shL', spine, [s * (0.15 * B + 0.035), 0.3, 0]);
+    const sh = k.group(s < 0 ? 'shR' : 'shL', spine, [s * (0.15 * B + 0.022), 0.3, 0]);
     const el = k.group(s < 0 ? 'elR' : 'elL', sh, [0, -0.2, 0]);
     if (bird) {
       k.add(G.sph(0.1, 12, 10), fur, F({ bone: sh, p: [s * 0.01, -0.12, -0.02], s: [0.3, 1.32, 0.78], r: [0.1, 0, s * 0.08] }));
@@ -638,7 +714,7 @@ export function buildAnimal({ animal = 'lacis', fur = null, shirt = '#d23b3b', h
       k.add(G.tube([[0, 0.03, 0], [0, -0.2, 0.004], [0, -0.355, 0.012]], [0.066 * rb, 0.054 * rb, 0.047 * rb], 8, { div: 3 }), fur,
         F({ bone: sh, skin: armSkin, vc: sock ? (v) => (v.y < -0.2 ? sock : null) : null }));
       // sleeve
-      k.add(G.lathe(resample([[0.068, -0.105], [0.073, -0.085], [0.078, -0.02], [0.074, 0.03], [0.05, 0.055]], 0.04), 12), shirtBase,
+      k.add(G.lathe(resample([[0.068, -0.105], [0.073, -0.085], [0.078, -0.02], [0.074, 0.03], [0.05, 0.055], [0.025, 0.066], [0, 0.067]], 0.04), 12), shirtBase,
         { bone: sh, s: [rb, 1, rb], rough: 0.9, fc: top ? (v) => (top.fn ? top.fn(0.28 + v.y, s * Math.PI / 2) : null) : null, grad: [0.88, 1.02] });
       k.add(G.torus(0.071 * rb, 0.011, 4, 12), top?.cuff || top?.collar || shade(shirtBase, -0.15), { bone: sh, p: [0, -0.1, 0], r: [Math.PI / 2, 0, 0], rough: 0.9 });
       // paw
@@ -659,12 +735,12 @@ export function buildAnimal({ animal = 'lacis', fur = null, shirt = '#d23b3b', h
     const foot = k.marker('foot', knee, [0, -0.35, 0.05]);
     const legSkin = (v) => { const w = smooth(-0.255, -0.345, v.y); return [knee, w, hip, 1 - w]; };
     if (bird) {
-      k.add(G.tube([[0, 0.02, 0], [0, -0.3, 0.01], [0, -0.63, 0.02]], [0.034, 0.026, 0.022], 7, { div: 3 }), legC, { bone: hip, skin: legSkin, rough: 0.5 });
+      k.add(G.tube([[0, 0.02, 0], [0, -0.3, 0.01], [0, -0.674, 0.02]], [0.034, 0.026, 0.022], 7, { div: 3 }), legC, { bone: hip, skin: legSkin, rough: 0.5 });
       const web = G.poly([[-0.07, 0.12], [0.07, 0.12], [0.035, -0.02], [0, 0.0], [-0.035, -0.02]].map(([x, z]) => [x, z]), 0.018, 0.006);
       k.add(web, legC, { bone: knee, p: [0, -0.37, 0.03], r: [Math.PI / 2, 0, 0], s: [1.15, 1.25, 1], rough: 0.5 });
     } else {
       const sock = P.sock;
-      k.add(G.tube([[0, 0.04, 0], [0, -0.3, 0.006], [0, -0.6, 0.02]], [0.122 * rb, 0.088 * rb, 0.068 * rb], 8, { div: 3 }), legC,
+      k.add(G.tube([[0, 0.04, 0], [0, -0.16, 0.01], [0, -0.3, 0.021], [0, -0.406, -0.012], [0, -0.568, 0], [0, -0.651, 0.024]], [0.107 * rb, 0.103 * rb, 0.072 * rb, 0.079 * rb, 0.046 * rb, 0.055 * rb], 12, { div: 3 }), legC,
         F({ bone: hip, skin: legSkin, vc: sock ? (v) => (v.y < -0.32 ? sock : null) : null }));
       const fc = sock || shade(fur, -0.12), fe = P.feet || 1;
       k.add(G.sph(0.07, 12, 8), fc, F({ bone: knee, p: [0, -0.352, 0.045], s: [1.02, 0.55, 1.48 * fe] }));
@@ -689,6 +765,7 @@ export function buildAnimal({ animal = 'lacis', fur = null, shirt = '#d23b3b', h
   let eyeYaw = 0.36, eyePitch = 0.1, er = 0.03;
   if (animal === 'varde') { eyeYaw = 0.48; eyePitch = 0.62; er = 0.034; }
   if (bird) { eyeYaw = 0.5; eyePitch = 0.18; er = 0.026; }
+  er *= .83;
   let eyeAt = null;
   for (const s of [-1, 1]) {
     let p;
@@ -699,14 +776,19 @@ export function buildAnimal({ animal = 'lacis', fur = null, shirt = '#d23b3b', h
       k.add(G.sph(er * 1.35, 14, 10), '#f6f0d8', { ...HB, p: [p.x, p.y, p.z - 0.01], s: [1, 1, 0.75], rough: 0.25 });
     } else p = surf(s * eyeYaw, eyePitch, 0.985);
     const n = animal === 'varde' ? new THREE.Vector3(s * 0.2, 0.15, 1).normalize() : nrm(p);
-    k.add(G.sph(er, 10, 8), EYE, { ...HB, p: [p.x, p.y, p.z], q: qFromZ(n), s: [1, 1.18, 0.62], rough: 0.12 });
-    const g1 = p.clone().addScaledVector(n, er * 0.5).add(new THREE.Vector3(-er * 0.28, er * 0.42, 0));
-    k.add(G.sph(er * 0.34, 6, 4), WHITE, { ...HB, p: [g1.x, g1.y, g1.z], emit: 1, rough: 0.3 });
-    const g2 = p.clone().addScaledVector(n, er * 0.55).add(new THREE.Vector3(er * 0.3, -er * 0.35, 0));
-    k.add(G.sph(er * 0.15, 5, 3), WHITE, { ...HB, p: [g2.x, g2.y, g2.z], emit: 1, rough: 0.3 });
+    // Dark limbal edge, coloured iris and a recessed black pupil.
+    const iris = animal==='kakis' ? '#889448' : animal==='lapsa' ? '#b27831' : '#764527';
+    const eyeLayer = (offset,width,height,depth,color) => {
+      const centre = p.clone().addScaledVector(n,offset*er);
+      k.add(G.sph(er,12,8),color,{...HB,p:centre.toArray(),q:qFromZ(n),
+        s:[width,height,depth],rough:.19});
+    };
+    eyeLayer(.03,1,1.08,.56,'#281d18');
+    eyeLayer(.26,.86,.92,.44,iris);
+    eyeLayer(.53,animal==='kakis'?.26:.57,.71,.22,'#100d0b');
+    const glint = p.clone().addScaledVector(n,er*.69).add(new THREE.Vector3(-er*.24,er*.31,0));
+    k.add(G.sph(er*.17,6,4),WHITE,{...HB,p:glint.toArray(),emit:.6,rough:.12});
     if (s > 0) eyeAt = { x: Math.abs(p.x), y: p.y, z: p.z + er * 0.7, r: er };
-    // blush
-    if (!bird) onFace(G.sph(0.042, 8, 5), mix(fur, BLUSH, animal === 'varde' ? 0.45 : 0.6), s * 0.68, -0.3, [1, 0.62, 0.22], { rough: 0.9, out: 0.985 });
     // brows (small, friendly)
     if (P.brow) onFace(G.caps(0.009, 0.03, 2, 6), dark, s * 0.36, 0.36, 1, { roll: Math.PI / 2 + s * 0.2, rough: 0.9 });
   }
@@ -2094,11 +2176,21 @@ export function makeSignBoard(text, opts = {}) {
   const D = road || opts.thin ? 0.04 : Math.max(0.05, H * 0.12);
   const k = new Kit(46);
   const e = road ? 0.03 : H * 0.08;
+  // Bake one board per profile. Stretch the middle for the local font metrics.
+  const profileWidth = H * 3;
   if (opts.arrow) {
-    const x0 = -W / 2 - e, x1 = W / 2, y = H / 2 + e;
+    const x0 = -profileWidth / 2 - e, x1 = profileWidth / 2, y = H / 2 + e;
     k.add(G.poly([[x0, -y], [x1, -y], [x1 + H * 0.55, 0], [x1, y], [x0, y]], D, 0.012), road ? '#8d9297' : '#9a6a3c', { rough: road ? 0.4 : 0.85, metal: road ? 0.6 : 0 });
-  } else k.add(G.rbox(W + e * 2, H + e * 2, D, Math.min(0.05, e)), road ? '#8d9297' : '#9a6a3c', { rough: road ? 0.4 : 0.85, metal: road ? 0.6 : 0 });
+  } else k.add(G.rbox(profileWidth + e * 2, H + e * 2, D, Math.min(0.05, e)), road ? '#8d9297' : '#9a6a3c', { rough: road ? 0.4 : 0.85, metal: road ? 0.6 : 0 });
   const obj = k.build({ name: 'sign' });
+  const board = obj.userData.mz.meshes[0].geometry;
+  const pos = board.attributes.position;
+  for(let i=0;i<pos.count;i++) {
+    const x = pos.getX(i);
+    pos.setX(i,x+Math.sign(x)*(W-profileWidth)/2);
+  }
+  board.computeBoundingBox();
+  board.computeBoundingSphere();
   obj.updateMatrixWorld(true); const fz = Math.max(D / 2, new THREE.Box3().setFromObject(obj).max.z) + 0.004; // 1.38.0: teksts uz dēļa virsmas (bultas apmale ir biezāka par D)
   const face = (t) => labelTexture(t, { w: 512, h: Math.round(512 * H / W), bg: road ? '#6e3f1f' : '#e9c895', fg: road ? '#ffffff' : '#4a2a12', plank: !road, border: road ? '#ffffff' : null });
   const mk = (t, back) => {
@@ -2128,8 +2220,16 @@ export function buildRoadSign(front, back) {
   const { obj, w } = makeSignBoard(front, { h: 0.62, style: 'road', back, thin: true });
   obj.position.y = 1.75;
   const k = new Kit(48);
-  for (const s of [-1, 1]) k.add(G.cyl(0.035, 0.035, 2.1, 6), '#9aa0a6', { p: [s * (w / 2 - 0.25), 1.05, -0.05], rough: 0.4, metal: 0.7 });
+  for (const s of [-1, 1]) k.add(G.cyl(0.035, 0.035, 2.1, 6), '#9aa0a6', { p: [s * 0.48, 1.05, -0.05], rough: 0.4, metal: 0.7 });
   const g = k.build({ name: 'roadsign' }); g.add(obj);
+  const posts = g.userData.mz.meshes[0].geometry;
+  const pos = posts.attributes.position;
+  for(let i=0;i<pos.count;i++) {
+    const x = pos.getX(i);
+    pos.setX(i,x+Math.sign(x)*(w/2-.73));
+  }
+  posts.computeBoundingBox();
+  posts.computeBoundingSphere();
   return g;
 }
 

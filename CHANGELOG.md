@@ -1,5 +1,10 @@
 # Izmaiņu žurnāls
 
+## 2.4.0 — 2026-12-12
+- Dzīvniekiem pārveidotas acis un kājas. Kažokā un lapotnē redzamas smalkākas detaļas.
+- Kopīgā 3D kataloga modeļiem Blender vidē aprēķinātas ēnas. Koka, auduma un raupjām virsmām pievienotas faktūras.
+- Kamēr ielādējas papildu detaļas, spēlē var izmantot sākotnējos modeļus.
+
 ## 2.3.0 — 2026-12-12
 - Mežvidu sētas mājiņām izbūvēti jumta logi, pievienotas puķu kastes, durvju rokturi un lieveņa lukturi. Logu stikli un koka rāmji tagad gaismu atstaro atšķirīgi.
 - Takās un ceļmalās redzami oļi un laukakmeņi. Zāles stiebru augstums un krāsa mainās pa pļavu.
