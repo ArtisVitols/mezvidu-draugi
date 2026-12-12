@@ -1,5 +1,8 @@
 # Izmaiņu žurnāls
 
+## 1.50.0 — 2026-12-12
+- 🌸 Mežvidu sētā pārveidota pļava, ziedošas alejas, puķu dobes, gaiši žogi, vārtu rotājumi un mājiņu jumti. Dārza lauciņi paliek savās vietās.
+
 ## 1.49.0 — 2026-11-24
 - 🏎️ **Draugi un transports vairs neraustās** (īpaši lēnākā telefonā / zemā grafikā): drauga kustības atskaņošanas laiks tagad
   iet vienmērīgi un pielāgojas tīkla aizturei pakāpeniski (≤ ±12 % ātruma). Agrāk katra ienākošā ziņa to pabīdīja, un draugi,

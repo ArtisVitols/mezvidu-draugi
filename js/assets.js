@@ -1,7 +1,7 @@
 // 🧸 Jaunie 3D objekti (2.0 komplekts, 1.37.0): viens kopīgs materiāls (toyMaterial), katrs objekts — viens tīkls.
 // Izveidots ar dizaina AI no katalogs.html; spēles moduļi (characters, props, vehicles, bus, farmyard, market) pārsūta savus build* šeit.
 // Mežvidu Draugi — 3D asset kit v2 (three.js r160). Generated 2026-11-20.
-// Usage: import * as A from './mezvidu-assets.js?v=1.49.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
+// Usage: import * as A from './mezvidu-assets.js?v=1.50.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
 import * as THREE from 'three';
 
 // =====================================================================
@@ -1927,7 +1927,7 @@ export function segColliders(segs, step = 0.6, r = 0.3) {
 
 export function buildGardenHouse() {
   const { hx, hz, door, wallH, rise } = HOUSE, t = 0.16;
-  const RED = '#a63a2c', WHITE = '#f4f1e8', ROOF = '#3d4049', GLASS = '#8fb6c8';
+  const RED = '#d54e33', WHITE = '#fff2ce', ROOF = '#285766', GLASS = '#85d8eb';
   const g = new THREE.Group();
   // walls: own material instance so the game can fade them when the player is inside
   const wk = new Kit(41); wk.groundAO = 0.4;
@@ -1974,6 +1974,17 @@ export function buildGardenHouse() {
   rk.add(G.cyl(0.11, 0.11, hx * 2 + 0.62, 8), '#2c2e35', { p: [0, wallH + rise + 0.05, 0], r: [0, 0, Math.PI / 2], rough: 0.6 });
   rk.add(G.rbox(0.45, 1.0, 0.45, 0.04), '#8a3a2c', { p: [-1.4, wallH + rise - 0.05, -0.9], rough: 0.85, fc: (c) => (Math.floor((c.y + 10) / 0.12) % 2 ? '#7a3226' : null) });
   rk.add(G.rbox(0.55, 0.1, 0.55, 0.03), '#3d4049', { p: [-1.4, wallH + rise + 0.48, -0.9], rough: 0.7 });
+  // Jumta pārlaidumi, vējdēļi un gaišas dzegas
+  for (const s of [-1,1]) {
+    for (let i=1;i<=8;i++) {
+      const d = sl * i / 9;
+      rk.add(G.box(hx*2+.63,.065,.09), '#44808b', {
+        p:[0,wallH+rise+.12-d*Math.sin(ang),s*(.05+d*Math.cos(ang))],r:[s*ang,0,0] });
+    }
+    for (const end of [-1,1]) rk.add(G.box(.12,.22,sl+.12), WHITE, {
+      p:[end*(hx+.32),wallH+rise/2+.065,s*(hz/2+.05)],r:[s*ang,0,0] });
+    rk.add(G.box(hx*2+.7,.15,.13), WHITE, {p:[0,wallH-.06,s*(hz+.23)]});
+  }
   const roof = rk.build({ name: 'house-roof' });
   g.add(roof);
   // door (open, white with heart cut-out) + flowers, all in the props mesh
@@ -2049,6 +2060,15 @@ export function buildGateArch() {
   k.add(G.rbox(0.22, 0.22, GATE_W + 0.7, 0.04), D, { p: [0, GATE_BEAM, 0], rough: 0.9 });
   // 1.47.1: dēli ar saimnieka vārdu pakar spēle (farm.js setGardenSign, makeSignBoard) — šeit tikai ķēdes.
   // Agrāk te bija dēlis ar „Mana sēta”, kas aizsedza vārda zīmi (abi 2,6 m augstumā)
+  // Ziedoša vītne un krāsaini karodziņi virs vārtiem
+  for (let i=-12;i<=12;i++) {
+    const z=i*.37, y=GATE_BEAM+.16+.09*Math.sin(i);
+    k.add(G.blob(.31,0,.18,i+14), i%2 ? '#579a38':'#80be3d', {p:[0,y,z],s:[1,.8,1.3]});
+    for (const side of [-1,1]) {
+      k.add(G.blob(.13,0,.16,i+16), ['#fff0cc','#ff6687','#ffb43d'][(i+12)%3], {p:[side*.26,y+.05,z]});
+    }
+    if (Math.abs(i)>3 && Math.abs(i)<11) k.add(G.cone(.19,.42,4), ['#ffbd39','#f45c54','#30bfb2'][(i+12)%3], {p:[0,GATE_BEAM-.3,z],r:[Math.PI,0,0]});
+  }
   // climbing roses
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
     const y = 0.4 + i * 0.5, a = i * 1.7;

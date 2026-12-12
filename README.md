@@ -4,7 +4,7 @@ Kopīga 3D piedzīvojumu spēle telefona pārlūkam līdz 4 draugiem. Viss latvi
 
 ▶️ **Spēlēt:** https://artisvitols.github.io/mezvidu-draugi/
 
-Pašreizējā versija: **1.6.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
+Pašreizējā versija: **1.50.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
 
 ## Kā spēlēt
 1. Atver spēles saiti telefonā (vislabāk guļus).
@@ -27,6 +27,7 @@ Pašreizējā versija: **1.6.0** (redzama sākuma ekrānā un ☰ izvēlnē). Iz
 Datorā: WASD / bultiņas, atstarpe, E, peles vilkšana.
 
 ## Ko var darīt
+- 🌸 Mežvidu sētā zied alejas un puķu dobes. Meklē savus vārtus zem ziedu vītnes un savu mājiņu ar zili zaļo jumtu.
 - 🧸 Jauns, rotaļlietām līdzīgs izskats (1.37.0): visi tēli, dzīvnieki, transports, tirgus, sētas ēkas, augi un rotājumi pārveidoti — mīkstākas formas, augi šūpojas vējā, spēle telefonā zīmē ātrāk
 - 🍄 Lasīt baravikas un gailenes mežā (sarkanās mušmires ir indīgas!)
 - 🤝 Nedēļas kopīgais mērķis — katru pirmdienu jauns (sēnes, zivis, ogas, raža, dzīvnieki, sacīkstes); skaitās visu draugu darbi, progress saglabājas

@@ -1,13 +1,14 @@
+import { plantBorders } from './bloom.js?v=1.50.0';
 import * as THREE from 'three';
-import { makeNoise2D, mulberry32 } from './noise.js?v=1.49.0';
-import { MUSHROOMS } from './data.js?v=1.49.0';
+import { makeNoise2D, mulberry32 } from './noise.js?v=1.50.0';
+import { MUSHROOMS } from './data.js?v=1.50.0';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat, smoothstep, lerp, makeTextSprite, makeSignBoard, signWood, canvasTexture, natureMaterial, leafTexture, spruceTexture, pineTexture, grassTexture, noiseTexture, windTime } from './util.js?v=1.49.0';
-import { optimizeRig, flattenStatic } from './characters.js?v=1.49.0';
-import { ZONE_HALF, ZONES, DIRS, GROUND_Y, sqDist, clampSquare, buildBorderPosts, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, ROAD_HW, FOREST, neighbour, openSides, buildTerrainFence, wood } from './zones.js?v=1.49.0';
-import { buildGardenHouse, buildGreenhouse, buildGateArch, buildFingerpost, buildRoadSign, HOUSE } from './farmyard.js?v=1.49.0';
-import { findPlaces, placeHeight, inPlace, buildPlaces, updatePlaces, placeBerries } from './places.js?v=1.49.0';
-import { raceFrame, yardWeight, inRaceYard, inLot, buildBarriers, buildStartPad, buildRaceYard, ROAD_END } from './racetrack.js?v=1.49.0';
+import { mat, smoothstep, lerp, makeTextSprite, makeSignBoard, signWood, canvasTexture, natureMaterial, leafTexture, spruceTexture, pineTexture, grassTexture, noiseTexture, windTime } from './util.js?v=1.50.0';
+import { optimizeRig, flattenStatic } from './characters.js?v=1.50.0';
+import { ZONE_HALF, ZONES, DIRS, GROUND_Y, sqDist, clampSquare, buildBorderPosts, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, ROAD_HW, FOREST, neighbour, openSides, buildTerrainFence } from './zones.js?v=1.50.0';
+import { buildGardenHouse, buildGreenhouse, buildGateArch, buildFingerpost, buildRoadSign, HOUSE } from './farmyard.js?v=1.50.0';
+import { findPlaces, placeHeight, inPlace, buildPlaces, updatePlaces, placeBerries } from './places.js?v=1.50.0';
+import { raceFrame, yardWeight, inRaceYard, inLot, buildBarriers, buildStartPad, buildRaceYard, ROAD_END } from './racetrack.js?v=1.50.0';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
@@ -540,12 +541,18 @@ export class World {
       if (h > 13 && e < EDGE + 4) c.lerp(P.rock, Math.min(0.6, (h - 13) / 10));
       const eb = this.edgeBlend(x, z);
       if (eb) c.lerp(eb.side ? (P['z' + eb.side] || (P['z' + eb.side] = new THREE.Color(ZONES[eb.side].ground))) : P.forestG, eb.k);
-      if (this.mode === 'farm' && plotOf(x, z) >= 0) c.lerp(P.grass2, 0.35); // lauki — gaišāka pļava
+      if (this.mode === 'farm' && plotOf(x, z) >= 0) c.lerp(P.grass2, 0.22); // lauki — gaišāka pļava
       const sw = this.swampPlace || (this.swampPlace = this.places.find((p) => p.id === 'purvs') || { x: 1e9, z: 0, swamp: 1 });
       const sd = Math.hypot(x - sw.x, z - sw.z);
       if (sd < sw.swamp * 1.5) c.lerp(P.swamp || (P.swamp = new THREE.Color('#5e5a2c')), 0.6 * (1 - smoothstep(sw.swamp * 0.7, sw.swamp * 1.5, sd)));
       const rd = this.roadDist(x, z).d;
       if (rd < 3.4) c.lerp(P.road, (1 - smoothstep(1.8, 3.4, rd)) * (0.85 + v2 * 0.15));
+      if (this.mode === 'farm') {
+        const sun = P.sun || (P.sun = new THREE.Color('#a5cb50'));
+        const cool = P.cool || (P.cool = new THREE.Color('#499b59'));
+        const mask = smoothstep(2, 4, rd) * (1 - (eb?.k || 0));
+        c.lerp(P.tmp.copy(cool).lerp(sun, smoothstep(.22,.79,v*.63+v2*.37)), mask * .64);
+      }
     }
     return c.multiplyScalar(0.9 + v2 * 0.18);
   }
@@ -1051,6 +1058,7 @@ export class World {
 
   // sētas: žogi ar vārtu arkām, dārza mājiņa, siltumnīca; krustojumā ceļa rādītājs, gar ceļiem — ceļa zīmes
   buildFarmYard() {
+    plantBorders(this, rotPlot);
     const posts = [], rails = [];
     const H = (x, z) => this.getHeight(x, z);
     const line = (pts) => {
@@ -1061,7 +1069,7 @@ export class World {
         if (prev && !gap && !prev[3]) {
           const [ax, ay, az] = prev, len = Math.hypot(x - ax, z - az), rise = y - ay;
           for (const hy of [0.45, 0.85]) {
-            const g = new THREE.BoxGeometry(Math.hypot(len, rise) + 0.08, 0.1, 0.06);
+            const g = new THREE.BoxGeometry(Math.hypot(len, rise) + 0.08, 0.16, 0.085);
             g.rotateZ(Math.atan2(rise, len)); g.rotateY(Math.atan2(-(z - az), x - ax));
             g.translate((x + ax) / 2, (y + ay) / 2 + hy, (z + az) / 2);
             rails.push(g);
@@ -1101,13 +1109,13 @@ export class World {
       this.group.add(place(gh.obj, slot, YARD.green.x, YARD.green.z));
       addCol(gh.colliders, slot, YARD.green.x, YARD.green.z);
     }
-    const pg = new THREE.CylinderGeometry(0.06, 0.08, 1.25, 5).translate(0, 0.45, 0);
-    const im = new THREE.InstancedMesh(pg, wood(), posts.length);
+    const pg = new THREE.CylinderGeometry(0.12, 0.14, 1.36, 6).translate(0, 0.45, 0);
+    const im = new THREE.InstancedMesh(pg, new THREE.MeshStandardMaterial({color:'#ab6140'}), posts.length);
     const m4 = new THREE.Matrix4();
     posts.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); im.setMatrixAt(i, m4); });
     im.castShadow = true;
     this.group.add(im);
-    const rm = new THREE.Mesh(mergeGeometries(rails), wood());
+    const rm = new THREE.Mesh(mergeGeometries(rails), new THREE.MeshStandardMaterial({color:'#ffebbf'}));
     rm.castShadow = true;
     this.group.add(rm);
     rails.forEach((g) => g.dispose());
@@ -1786,7 +1794,8 @@ export class World {
       const COUNT = 26000, TILE = 84; // ~42 m ap spēlētāju; blīvumu maina grafikas līmenis (grassMesh.count)
       const quads = [];
       for (let k = 0; k < 3; k++) {
-        const q = new THREE.PlaneGeometry(0.75, 0.5); q.translate(0, 0.25, 0); q.rotateY(k * Math.PI / 3);
+        const farm = this.mode === 'farm';
+        const q = new THREE.PlaneGeometry(farm ? 1.05 : 0.75, farm ? .31 : .5); q.translate(0, farm ? .155 : .25, 0); q.rotateY(k * Math.PI / 3);
         quads.push(q);
       }
       const tg = mergeGeometries(quads);
