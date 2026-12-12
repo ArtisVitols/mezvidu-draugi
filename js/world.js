@@ -1,15 +1,15 @@
-import { village, gardenGround, blades, summerClouds, gardenLife } from './summer.js?v=2.1.0';
-import { plantBorders } from './bloom.js?v=2.1.0';
+import { village, gardenGround, blades, summerClouds, gardenLife } from './summer.js?v=2.2.0';
+import { plantBorders } from './bloom.js?v=2.2.0';
 import * as THREE from 'three';
-import { makeNoise2D, mulberry32 } from './noise.js?v=2.1.0';
-import { MUSHROOMS } from './data.js?v=2.1.0';
+import { makeNoise2D, mulberry32 } from './noise.js?v=2.2.0';
+import { MUSHROOMS } from './data.js?v=2.2.0';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat, smoothstep, lerp, makeTextSprite, makeSignBoard, signWood, canvasTexture, natureMaterial, leafTexture, spruceTexture, pineTexture, grassTexture, noiseTexture, windTime } from './util.js?v=2.1.0';
-import { optimizeRig, flattenStatic } from './characters.js?v=2.1.0';
-import { ZONE_HALF, ZONES, DIRS, GROUND_Y, sqDist, clampSquare, buildBorderPosts, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, ROAD_HW, FOREST, neighbour, openSides, buildTerrainFence } from './zones.js?v=2.1.0';
-import { buildGardenHouse, buildGreenhouse, buildGateArch, buildFingerpost, buildRoadSign, HOUSE } from './farmyard.js?v=2.1.0';
-import { findPlaces, placeHeight, inPlace, buildPlaces, updatePlaces, placeBerries } from './places.js?v=2.1.0';
-import { raceFrame, yardWeight, inRaceYard, inLot, buildBarriers, buildStartPad, buildRaceYard, ROAD_END } from './racetrack.js?v=2.1.0';
+import { mat, smoothstep, lerp, makeTextSprite, makeSignBoard, signWood, canvasTexture, natureMaterial, leafTexture, spruceTexture, pineTexture, grassTexture, noiseTexture, windTime } from './util.js?v=2.2.0';
+import { optimizeRig, flattenStatic } from './characters.js?v=2.2.0';
+import { ZONE_HALF, ZONES, DIRS, GROUND_Y, sqDist, clampSquare, buildBorderPosts, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, ROAD_HW, FOREST, neighbour, openSides, buildTerrainFence } from './zones.js?v=2.2.0';
+import { buildGardenHouse, buildGreenhouse, buildGateArch, buildFingerpost, buildRoadSign, HOUSE } from './farmyard.js?v=2.2.0';
+import { findPlaces, placeHeight, inPlace, buildPlaces, updatePlaces, placeBerries } from './places.js?v=2.2.0';
+import { raceFrame, yardWeight, inRaceYard, inLot, buildBarriers, buildStartPad, buildRaceYard, ROAD_END } from './racetrack.js?v=2.2.0';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
@@ -511,7 +511,9 @@ export class World {
     }
     this.buildSkirt();
     const hf = (x, z) => this.getHeight(x, z);
-    this.group.add(buildRoadMesh(this.roadLines, hf));
+    const road=buildRoadMesh(this.roadLines,hf);
+    if (M==='farm') road.material=gardenGround(this,road.material,true);
+    this.group.add(road);
     this.group.add(buildBorderPosts(this.open, hf));
     const closed = Object.keys(DIRS).filter((d) => !this.open.includes(d));
     if (closed.length) this.group.add(buildTerrainFence(closed, hf));
@@ -1117,12 +1119,12 @@ export class World {
       addCol(gh.colliders, slot, YARD.green.x, YARD.green.z);
     }
     const pg = new THREE.CylinderGeometry(0.12, 0.14, 1.36, 6).translate(0, 0.45, 0);
-    const im = new THREE.InstancedMesh(pg, new THREE.MeshStandardMaterial({color:'#ab6140'}), posts.length);
+    const im = new THREE.InstancedMesh(pg, new THREE.MeshStandardMaterial({color:'#76573e'}), posts.length);
     const m4 = new THREE.Matrix4();
     posts.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); im.setMatrixAt(i, m4); });
     im.castShadow = true;
     this.group.add(im);
-    const rm = new THREE.Mesh(mergeGeometries(rails), new THREE.MeshStandardMaterial({color:'#ffebbf'}));
+    const rm = new THREE.Mesh(mergeGeometries(rails), new THREE.MeshStandardMaterial({color:'#b7a37e'}));
     rm.castShadow = true;
     this.group.add(rm);
     rails.forEach((g) => g.dispose());
@@ -1823,7 +1825,8 @@ export class World {
       this.grassR = U.uGrassR; // zāles lauka rādiuss (grafikas līmenis)
       gm.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U, { uWind: windTime });
-        sh.vertexShader = `uniform float uWind; uniform float uGrassR; uniform vec2 uCenter; uniform sampler2D uHeightTex; uniform sampler2D uGroundTex;
+        if(farm) sh.uniforms.orchardLight={value:this.gardenLight.texture};
+        sh.vertexShader = `uniform sampler2D orchardLight; uniform float uWind; uniform float uGrassR; uniform vec2 uCenter; uniform sampler2D uHeightTex; uniform sampler2D uGroundTex;
           attribute vec4 aOff; varying vec3 vGrass;\n` + sh.vertexShader.replace('#include <begin_vertex>', `
           vec3 transformed = vec3(position);
           vec2 gp = aOff.xy + ${TILE.toFixed(1)} * floor((uCenter - aOff.xy) / ${TILE.toFixed(1)} + 0.5);
@@ -1844,7 +1847,7 @@ export class World {
           transformed.z += cos(uWind * 1.3 + ph * 1.2) * 0.45 * wk * gust;
           transformed += vec3(gp.x, gh - 0.04, gp.y);
           vGrass = gc.rgb * (1.1 + 0.25 * fract(aOff.z * 3.7));
-          ${farm ? 'vGrass *= mix(vec3(.13,.21,.08), vec3(.79,.94,.33),smoothstep(.0,.27,position.y));' : ''}`);
+          ${farm ? 'vGrass *= mix(vec3(.13,.21,.08), vec3(.78,.76,.32),smoothstep(.0,.27,position.y))*(.48+.52*texture2D(orchardLight,gp/204.8+.5).r);' : ''}`);
         sh.fragmentShader = 'varying vec3 vGrass;\n' + sh.fragmentShader
           .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vGrass;')
           .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/normal\s*\*=\s*faceDirection;/g, ''));

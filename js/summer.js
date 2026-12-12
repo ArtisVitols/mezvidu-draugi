@@ -1,7 +1,8 @@
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
-import { VERSION } from './version.js?v=2.1.0';
-import { mulberry32 } from './noise.js?v=2.1.0';
-import { windTime } from './util.js?v=2.1.0';
+import { VERSION } from './version.js?v=2.2.0';
+import { mulberry32 } from './noise.js?v=2.2.0';
+import { windTime } from './util.js?v=2.2.0';
 
 const url = file => 'assets/garden/' + file + '?v=' + VERSION;
 function texture(file) {
@@ -12,14 +13,19 @@ function texture(file) {
 }
 
 // tools/garden.py: milimetri, normāle, UV, virsotnē iecepta gaisma un AO.
-async function villageMeshes() {
-  const response = await fetch(url('village.bin.gz'));
+async function packed(file) {
+  const response = await fetch(url(file));
   if (!response.ok) throw Error(response.statusText);
   let bytes = await response.arrayBuffer();
   if (new Uint8Array(bytes)[0] === 31) {
     const raw = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     bytes = await new Response(raw).arrayBuffer();
   }
+  return bytes;
+}
+
+async function villageMeshes() {
+  const bytes = await packed('village.bin.gz');
   const view = new DataView(bytes);
   let off = 0;
   return ['cottage','mill','sails','lantern'].map(name => {
@@ -51,7 +57,29 @@ async function villageMeshes() {
 }
 
 export async function village(w, rotate) {
-  const [house,mill,sails,lantern] = await villageMeshes();
+  const [[house,mill,sails,lantern], model] = await Promise.all([villageMeshes(),
+    packed('homestead.glb.gz').then(bytes=>new GLTFLoader().parseAsync(bytes,''))
+      .catch(e=>console.warn('Jaunā mājiņa nav pieejama',e))]);
+  const timber=model?.scene.getObjectByName('TimberCottage');
+  if (timber) {
+    timber.material.map.wrapS=T.RepeatWrapping;
+    timber.material.map.anisotropy=4;
+    timber.material.map.needsUpdate=true;
+    // Atstarotā debesu gaisma zem pārkarēm un vēsāka stikla atblāzma.
+    timber.material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        float glass=smoothstep(.017,.046,vColor.b-vColor.r);
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(.39,.42,.46);
+        totalEmissiveRadiance+=glass*vec3(.058,.093,.117);
+      `);
+    };
+
+  }
+  w.plantMeadow(model?.scene.getObjectByName('Wildflowers')?.geometry);
+  paintShade(w,w.treePositions);
+  delete w.plantMeadow;
+  delete w.treePositions;
   const mat = new T.MeshStandardMaterial({map:texture('grain.webp'),vertexColors:true,roughness:.84});
   const make = g => {
     const mesh = new T.Mesh(g,mat);
@@ -71,9 +99,20 @@ export async function village(w, rotate) {
   w.rotors = [];
   for (const b of w.yardBuildings) {
     // Jumts pazūd kopā ar fasādi, kad spēlētājs ieiet mājiņā.
-    const facade = make(house);
-    facade.name = 'gardenFacade';
-    b.roof.add(facade);
+    if (timber) {
+      const home=b.roof.parent;
+      b.interior=home.children.filter(o=>o!==b.roof);
+      for(const o of b.interior) o.visible=false;
+      home.remove(b.roof);
+      b.roof=timber.clone();
+      b.roof.name='gardenFacade';
+      b.roof.castShadow=b.roof.receiveShadow=true;
+      home.add(b.roof);
+    } else {
+      const facade=make(house);
+      facade.name='gardenFacade';
+      b.roof.add(facade);
+    }
     const points = [[-12,-9],[-31,-9],[-9,-31],[-9,-44]];
     points.forEach(([a,d],i)=>{
       const [x,z] = rotate(a,d,b.slot);
@@ -96,29 +135,105 @@ export async function village(w, rotate) {
   w.group.add(lights);
 }
 
-// Sūnas pie žogiem un izmīdītas taciņas starp dobēm un ēkām.
-export function gardenGround(w, source) {
-  const mat = source.clone();
-  const moss = w.moss || (w.moss = texture('moss.webp'));
-  mat.customProgramCacheKey = () => 'summer-' + source.customProgramCacheKey();
-  mat.onBeforeCompile = (sh,r) => {
+// Viena iepriekš aprēķināta koku un ēku ēnu karte zālei, zemei un ceļiem.
+// Pie augstas kvalitātes tā papildina saules dinamiskās ēnas ārpus kameras.
+function groundLight(w) {
+  if (w.gardenLight) return w.gardenLight;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=1024;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='white';
+  ctx.fillRect(0,0,1024,1024);
+  ctx.setTransform(5,0,0,5,512,512);
+  const texture=new T.CanvasTexture(canvas);
+  texture.flipY=false;
+  w.gardenLight={ctx,texture};
+  return w.gardenLight;
+}
+
+export function paintShade(w, trees) {
+  const {ctx,texture}=groundLight(w);
+  const random=mulberry32(812);
+  function pool(x,z,r,alpha) {
+    const grad=ctx.createRadialGradient(x,z,0,x,z,r);
+    grad.addColorStop(0,'rgba(0,0,0,'+alpha+')');
+    grad.addColorStop(.64,'rgba(0,0,0,'+alpha*.65+')');
+    grad.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=grad;
+    ctx.fillRect(x-r,z-r,2*r,2*r);
+  }
+  for(const [x,z,,s] of trees) {
+    pool(x,z,s*2.7,.32);
+    for(let i=0;i<36;i++) {
+      const a=random()*6.28, d=Math.sqrt(random())*3.1;
+      pool(x+s*(d*Math.cos(a)-3.9),z+s*(d*Math.sin(a)+4.65),s*(.55+random()*1.23),.24);
+    }
+  }
+  for (const b of w.yardBuildings) {
+    ctx.save();
+    ctx.translate(b.x,b.z);
+    ctx.rotate(-b.ry);
+    ctx.fillStyle='rgba(0,0,0,.5)';
+    ctx.fillRect(-3.42,-2.48,6.84,4.96);
+    ctx.restore();
+    for(let i=0;i<8;i++) {
+      ctx.save();
+      ctx.translate(b.x-i*.41,b.z+i*.49);
+      ctx.rotate(-b.ry);
+      ctx.fillStyle='rgba(0,0,0,.138)';
+      ctx.fillRect(-3.6,-2.74,7.2,5.48);
+      ctx.restore();
+    }
+  }
+  texture.needsUpdate=true;
+}
+
+export function gardenGround(w,source,road=false) {
+  const mat=source.clone();
+  const moss=w.moss || (w.moss=texture('moss.webp'));
+  if (!w.loam) {
+    w.loam=new T.TextureLoader().load('assets/tex/dirt_c.jpg');
+    w.loam.colorSpace=T.SRGBColorSpace;
+    w.loam.wrapS=w.loam.wrapT=T.RepeatWrapping;
+    w.loam.anisotropy=4;
+  }
+  mat.customProgramCacheKey=()=> 'meadow-'+road+source.customProgramCacheKey();
+  mat.onBeforeCompile=(sh,r)=>{
     source.onBeforeCompile(sh,r);
-    sh.uniforms.moss = {value:moss};
-    sh.vertexShader = 'varying vec2 lawn;\n'+sh.vertexShader.replace('#include <project_vertex>',
+    Object.assign(sh.uniforms,{moss:{value:moss},loam:{value:w.loam},orchardLight:{value:groundLight(w).texture}});
+    sh.vertexShader='varying vec2 lawn;\n'+sh.vertexShader.replace('#include <project_vertex>',
       'lawn=(modelMatrix*vec4(transformed,1.)).xz;\n#include <project_vertex>');
-    sh.fragmentShader = 'varying vec2 lawn; uniform sampler2D moss;\n'+sh.fragmentShader.replace('#include <alphatest_fragment>',`
+    sh.fragmentShader='varying vec2 lawn; uniform sampler2D moss,loam,orchardLight;\n'+sh.fragmentShader.replace('#include <alphatest_fragment>',`
       #include <alphatest_fragment>
-      vec2 a=abs(lawn);
-      float fence=min(abs(a.x-9.),abs(a.y-9.));
-      vec3 mossSample=texture2D(moss,lawn*.19).rgb;
-      float shade=(1.-smoothstep(.0,2.4,fence+mossSample.g*2.))*smoothstep(5.,9.,min(a.x,a.y));
-      float yard=1.-smoothstep(81.,84.,max(a.x,a.y));
-      float path=abs(max(a.x,a.y)-66.+.42*sin(min(a.x,a.y)*.46));
-      float trail=(1.-smoothstep(.55,1.3,path+mossSample.r))*smoothstep(11.,16.,min(a.x,a.y));
-      vec3 grass=diffuseColor.rgb*vec3(1.03,1.19,1.07);
-      grass=mix(grass,grass*vec3(.88,1.22,1.06)+vec3(.006,.055,.009),smoothstep(3.,6.,min(a.x,a.y)));
-      grass=mix(grass,mossSample,.75*shade);
-      diffuseColor.rgb=mix(diffuseColor.rgb,mix(grass,vec3(.46,.29,.135)*(.68+mossSample.g),trail*.86),yard);
+      vec2 yardPos=abs(lawn);
+      float verge=min(yardPos.x,yardPos.y);
+      float outer=max(yardPos.x,yardPos.y);
+      vec3 mossTex=texture2D(moss,lawn*.19).rgb;
+      float spotted=texture2D(moss,lawn*.039).g;
+      vec3 soilTex=texture2D(loam,lawn*.225).rgb;
+      float occlusion=texture2D(orchardLight,lawn/204.8+.5).r;
+      float field=1.-smoothstep(80.,94.,outer);
+      ${road ? `
+        float rut=abs(abs(vMapUv.x-.5)-.2);
+        float track=1.-smoothstep(.028,.121,rut+.08*(mossTex.g-.2));
+        vec3 earth=mix(diffuseColor.rgb,soilTex*vec3(1.48,1.26,.98),.47);
+        earth*=1.08-.23*track+.32*(spotted-.25);
+        float strip=(1.-smoothstep(.015,.115,abs(vMapUv.x-.5)))*smoothstep(.1,.42,spotted);
+        diffuseColor.rgb=mix(earth,mossTex*.91,strip*.72);
+        diffuseColor.a*=smoothstep(.004,.116,min(vMapUv.x,1.-vMapUv.x)+.14*(mossTex.g-.27));
+      ` : `
+        float margin=min(abs(verge-9.),abs(outer-81.));
+        float shade=(1.-smoothstep(.15,2.4,margin+mossTex.g*2.))*smoothstep(5.,9.,verge);
+        float path=abs(outer-66.+.42*sin(verge*.46)+.79*(spotted-.25));
+        float trail=(1.-smoothstep(.32,1.46,path+1.15*(mossTex.g-.21)))*smoothstep(11.,16.,verge);
+        vec3 lawnColor=diffuseColor.rgb*vec3(1.09,1.04,.91);
+        lawnColor=mix(lawnColor,mossTex*vec3(.81,.8,.67),.24+.47*shade);
+        lawnColor*=.83+.58*spotted;
+        vec3 earth=soilTex*vec3(1.65,1.43,1.12)+vec3(.082,.045,.02);
+        vec3 meadow=mix(lawnColor,earth,trail*.93);
+        diffuseColor.rgb=mix(diffuseColor.rgb,meadow,field*smoothstep(1.9,3.8,verge));
+      `}
+      diffuseColor.rgb*=mix(vec3(.48,.53,.62),vec3(1.),occlusion);
     `);
   };
   return mat;

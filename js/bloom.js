@@ -1,10 +1,10 @@
 // Ziedošā sēta. Kopīga ģeometrija visām alejām, dobēm un mīkstajām ēnām.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { VERSION } from './version.js?v=2.1.0';
+import { VERSION } from './version.js?v=2.2.0';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32 } from './noise.js?v=2.1.0';
-import { canvasTexture, natureMaterial } from './util.js?v=2.1.0';
+import { mulberry32 } from './noise.js?v=2.2.0';
+import { canvasTexture, natureMaterial } from './util.js?v=2.2.0';
 
 function model() {
   const parts = [];
@@ -114,7 +114,7 @@ export function plantBorders(world, rotate) {
       shade.push([...p,0,8*s,1,8*s,.026]);
     };
     const bed = (p, s=1) => {
-      beds.push([...p, random()*6.28,s]);
+      beds.push([...p, random()*6.28,s*(.75+random()*.43)]);
       bedShade.push([...p,0,2.9*s,1,2.9*s,.028]);
     };
     // Koki uz žoga līnijas, ārpus spēlētāja lauciņiem un pieturām.
@@ -132,12 +132,17 @@ export function plantBorders(world, rotate) {
       for (let i=0;i<5;i++) bed(pt(-74.6+i*1.3,-22+s*2.7));
       for (let i=0;i<4;i++) bed(pt(-74+i*1.4,-49+s*5.6));
     }
-    for (let i=0;i<6;i++) stones.push([...pt(-67.9+i*.89,-22+.16*Math.sin(i)),random()*6,.47,.09,.48,.022]);
+    for (let i=0;i<4;i++) stones.push([...pt(-66.86+i*.87,-22+.16*Math.sin(i)),random()*6,.47,.09,.48,.022]);
     shade.push([...pt(-72,-22),slot*Math.PI/2,12,1,9,.028]);
     shade.push([...pt(-72,-49),slot*Math.PI/2,11,1,17,.028]);
   }
   world.orchardReady=plantTrees(batch,birches,oaks).catch(e=>console.warn('Alejas koki nav pieejami',e));
-  batch(flowerBed(random),flowers,beds);
+  world.treePositions=[...birches,...oaks];
+  world.plantMeadow=geometry=>{
+    if (geometry) geometry.name='DaisiesAndLupines';
+    flowers.side=T.DoubleSide;
+    batch(geometry || flowerBed(random),flowers,beds);
+  };
   batch(new T.CylinderGeometry(.87,1,1,7),new T.MeshLambertMaterial({color:'#e4c69b'}),stones);
   const map = canvasTexture(64,64,ctx=>{
     const g=ctx.createRadialGradient(32,32,0,32,32,32);

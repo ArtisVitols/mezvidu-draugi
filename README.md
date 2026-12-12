@@ -4,7 +4,7 @@ Kopīga 3D piedzīvojumu spēle telefona pārlūkam līdz 4 draugiem. Viss latvi
 
 ▶️ **Spēlēt:** https://artisvitols.github.io/mezvidu-draugi/
 
-Pašreizējā versija: **2.1.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
+Pašreizējā versija: **2.2.0** (redzama sākuma ekrānā un ☰ izvēlnē). Izmaiņas: [CHANGELOG.md](CHANGELOG.md).
 
 ## Kā spēlēt
 1. Atver spēles saiti telefonā (vislabāk guļus).
@@ -31,17 +31,17 @@ Datorā: WASD / bultiņas, atstarpe, E, peles vilkšana.
 
 [Skats no krustojuma](docs/garden/high-start.jpg) · [Dārza vārti](docs/garden/high-gate.jpg)
 
-Pie krustojuma meklē laternas un tālumā vējdzirnavu spārnus. Gar žogiem aug bērzi un ozoli, virs zāles lidinās tauriņi, bet no dārza uz mājiņu ved iemīta taciņa. Uzartā zemē redzamas vagas. Aplaistītās dobes ir tumšākas.
+Pie krustojuma meklē laternas un tālumā vējdzirnavu spārnus. Gar žogiem aug bērzi un ozoli, pļavā zied pīpenes un lupīnas, virs zāles lidinās tauriņi, bet no dārza uz mājiņu ved iemīta taciņa. Uzartā zemē redzamas vagas. Aplaistītās dobes ir tumšākas.
 
 Telefonā sadaļā **Iestatījumi → Grafika** izvēlies **Auto**, lai spēle pielāgotos ierīces ātrumam. **Augsta** rāda vairāk zāles un detalizētākas ēnas. **Viszemākā** izslēdz dinamiskās ēnas. Savu iepriekšējo spēli vari turpināt.
 
 ## Ko var darīt
-- 🌸 Mežvidu sētā gar alejām zied puķes. Meklē savus vārtus zem ziedu vītnes un savu mājiņu ar zili zaļo jumtu.
+- 🌸 Mežvidu sētā gar alejām zied puķes. Meklē savus vārtus zem vīteņiem un koka mājiņu ar sarkanu dakstiņu jumtu.
 - 🧸 Jauns, rotaļlietām līdzīgs izskats (1.37.0): visi tēli, dzīvnieki, transports, tirgus, sētas ēkas, augi un rotājumi pārveidoti — mīkstākas formas, augi šūpojas vējā, spēle telefonā zīmē ātrāk
 - 🍄 Lasīt baravikas un gailenes mežā (sarkanās mušmires ir indīgas!)
 - 🤝 Nedēļas kopīgais mērķis — katru pirmdienu jauns (sēnes, zivis, ogas, raža, dzīvnieki, sacīkstes); skaitās visu draugu darbi, progress saglabājas
 - 🏡 **Sēta** (centrā): krustojuma 4 stūros 4 vienādas iežogotas sētas — katram draugam sava. Katrā sētā: dārzs 20 × 20 lauciņi,
-  sarkana dārza mājiņa (var ieiet — iekšā galds, plaukts, paklājs), stikla siltumnīca ar tomātu dobēm un pagalms rotājumiem.
+  koka dārza mājiņa ar lieveni (var ieiet — iekšā galds, plaukts, paklājs), stikla siltumnīca ar tomātu dobēm un pagalms rotājumiem.
   Ceļi pie sētām taisni, tālāk līkumoti ar bērzu rindām; apkārt pļava un mežs.
   - 🪓 Nocērt kokus, ⛏️ novāc akmeņus, ⛏️ uzar 2,5 m lauciņus (līdz 400), 🌱 sēj, 💧 aplaisti, 🧺 novāc ražu un pārdod tirgū
   - 🌱 **Dārznieka līmenis** (poga 🌱 augšā): ⭐ par ražu, augļiem, uzaršanu un koku/akmeņu novākšanu. Ar katru līmeni — monētas un jaunas sēklas

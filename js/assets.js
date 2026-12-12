@@ -1,7 +1,7 @@
 // 🧸 Jaunie 3D objekti (2.0 komplekts, 1.37.0): viens kopīgs materiāls (toyMaterial), katrs objekts — viens tīkls.
 // Izveidots ar dizaina AI no katalogs.html; spēles moduļi (characters, props, vehicles, bus, farmyard, market) pārsūta savus build* šeit.
 // Mežvidu Draugi — 3D asset kit v2 (three.js r160). Generated 2026-11-20.
-// Usage: import * as A from './mezvidu-assets.js?v=2.1.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
+// Usage: import * as A from './mezvidu-assets.js?v=2.2.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
 import * as THREE from 'three';
 
 // =====================================================================
@@ -2060,20 +2060,27 @@ export function buildGateArch() {
   k.add(G.rbox(0.22, 0.22, GATE_W + 0.7, 0.04), D, { p: [0, GATE_BEAM, 0], rough: 0.9 });
   // 1.47.1: dēli ar saimnieka vārdu pakar spēle (farm.js setGardenSign, makeSignBoard) — šeit tikai ķēdes.
   // Agrāk te bija dēlis ar „Mana sēta”, kas aizsedza vārda zīmi (abi 2,6 m augstumā)
-  // Ziedoša vītne un krāsaini karodziņi virs vārtiem
-  for (let i=-12;i<=12;i++) {
-    const z=i*.37, y=GATE_BEAM+.16+.09*Math.sin(i);
-    k.add(G.blob(.31,0,.18,i+14), i%2 ? '#579a38':'#80be3d', {p:[0,y,z],s:[1,.8,1.3]});
-    for (const side of [-1,1]) {
-      k.add(G.blob(.13,0,.16,i+16), ['#fff0cc','#ff6687','#ffb43d'][(i+12)%3], {p:[side*.26,y+.05,z]});
-    }
-    if (Math.abs(i)>3 && Math.abs(i)<11) k.add(G.cone(.19,.42,4), ['#ffbd39','#f45c54','#30bfb2'][(i+12)%3], {p:[0,GATE_BEAM-.3,z],r:[Math.PI,0,0]});
+  // Koka režģis ar vīteņiem. Zem sijas paliek vieta dārza zīmei.
+  for (let i=-9;i<=9;i++) {
+    k.add(G.box(.93,.112,.088),i%2 ? '#835d3c' : '#765537',{p:[0,GATE_BEAM+.145,i*.49]});
   }
-  // climbing roses
-  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
-    const y = 0.4 + i * 0.5, a = i * 1.7;
-    k.add(G.blob(0.15, 1, 0.25, i + s), '#3f7d28', { p: [Math.sin(a) * 0.14, y, s * GATE_W / 2 + Math.cos(a) * 0.14], rough: 0.85, sway: 0.3 });
-    if (i % 2) k.add(flowerGeo(0.05, 5, 0.012), '#ff5a7a', { p: [Math.sin(a) * 0.25, y + 0.05, s * GATE_W / 2 + Math.cos(a) * 0.25], r: [0, a, 0], rough: 0.6 });
+  for(const s of [-1,1]) {
+    k.add(G.box(.085,.091,9.58),P,{p:[s*.31,GATE_BEAM+.243,0]});
+    const leaf=G.leaf(.286,.162,{rows:3,shape:'heart',bend:.22});
+    const colors=['#35562c','#61823c','#4b7232','#7c933f'];
+    for(let i=0;i<56;i++) {
+      const t=i*.143, vertical=t<3.54;
+      const x=vertical ? .149*Math.sin(5*t) : s*.31;
+      const z=vertical ? s*4.5+.147*Math.cos(5*t) : s*(8.04-t);
+      const y=vertical ? t : GATE_BEAM+.252+.048*Math.sin(t*5);
+      const yaw=vertical ? 5*t : s*Math.PI*.5 + Math.sin(i*3.1)*1.57;
+      for(let j=0;j<2;j++) {
+        k.add(leaf,colors[(i+j)%4],{p:[x,y,z],r:[1.28+.67*Math.cos(3*i+j),yaw+(j?1.31:-.93),0],
+          ro:'YXZ',rough:.83,sway:.23});
+      }
+      if(i%5===3) k.add(flowerGeo(.068,5,.015),i%2?'#e1a49b':'#f0ebdc',
+        {p:[x+s*.094,y+.035,z],r:[-.42,yaw,0],rough:.73});
+    }
   }
   return k.build({ name: 'gate' });
 }

@@ -1,5 +1,10 @@
 # Izmaiņu žurnāls
 
+## 2.2.0 — 2026-12-12
+- Mežvidu sētā dārza mājiņām ir koka apšuvums, akmens pamati, slēģi, lievenis un dakstiņu jumts. Ieejot mājiņā, joprojām var redzēt telpu no augšas.
+- Gar dārzu žogiem zied pīpenes un lupīnas, bet uz vārtu koka režģa aug vīteņi.
+- Grants ceļiem redzamas riteņu sliedes un nelīdzenas malas. Koku un mājiņu ēnas krīt uz takām un zāles arī zemākajā grafikas līmenī.
+
 ## 2.1.0 — 2026-12-12
 - Sētas alejās tagad aug bērzi un ozoli ar sazarotiem stumbriem un vējā kustīgām lapām. Puķu dobēs redzami atsevišķi kāti un lapas.
 

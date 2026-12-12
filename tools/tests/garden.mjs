@@ -12,7 +12,7 @@ try {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => {
-    if (m.type()==='error' || m.text().includes('Sētas papildu')) errors.push(m.text());
+    if (m.type()==='error' || /Sētas papildu|Jaunā mājiņa|Alejas koki/.test(m.text())) errors.push(m.text());
   });
   const level = process.env.LEVEL || 'lowest';
   await page.addInitScript(q=>localStorage.setItem('mezvidi_gfx',q),level);
@@ -27,6 +27,10 @@ try {
       if(pos) {
         c.position.set(...pos);
         c.lookAt(...pos.slice(3));
+        const {sun,sunDir}=__game;
+        sun.target.position.set(pos[3],w.getHeight(pos[3],pos[5]),pos[5]);
+        sun.position.copy(sun.target.position).addScaledVector(sunDir,120);
+        r.shadowMap.needsUpdate=true;
         w.updateVisibility(pos[0],pos[2]);
         w.grassCenter.set(pos[0],pos[2]);
       }
@@ -38,6 +42,8 @@ try {
   }
   const result = await page.evaluate(()=>{
     const g=__game, w=g.farmW, house=w.yardBuildings[0];
+    if(!w.distCull.some(c=>c.mesh.geometry.name==='DaisiesAndLupines'))
+      throw Error('Nav pļavas ziedu');
     const plots={t:[[-8,-8],[-8,-7,0,0,1]]};
     g.buildSoil(0,plots);
     const soil=g.farmRen[0].soil.geometry;
@@ -49,12 +55,12 @@ try {
     const pos=g.me.pos.clone(), rotor=w.rotors[0], angle=rotor.rotation.x;
     g.me.pos.set(house.x,house.y0,house.z);
     g.updateYardHouses();
-    const hidden=!house.roof.visible;
+    const hidden=!house.roof.visible && house.interior.every(o=>o.visible);
     g.me.pos.copy(pos);
     g.updateYardHouses();
     w.updateLife(pos,.1);
-    return {raised,wet,hidden,shown:house.roof.visible, turning:rotor.rotation.x!==angle,
-      mills:w.rotors.length, cottages:w.yardBuildings.filter(b=>b.roof.getObjectByProperty('name','gardenFacade')).length,
+    return {raised,wet,hidden,shown:house.roof.visible && house.interior.every(o=>!o.visible), turning:rotor.rotation.x!==angle,
+      mills:w.rotors.length, cottages:w.yardBuildings.filter(b=>b.roof.geometry?.name==='TimberCottage' || b.roof.material?.name==='TimberCottage').length,
       level:g.qLevel, grass:w.grassMesh.count};
   });
   console.log(result);

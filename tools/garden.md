@@ -19,3 +19,13 @@ Pēc izmaiņām palaist `tools/tests/garden.mjs` ar `LEVEL=lowest` un `LEVEL=hig
 `tools/orchard.blend` satur rediģējamos bērza un ozola modeļus ar iekļautām faktūrām. Spēle katram kokam izmanto stumbra un lapotnes ģeometriju no `assets/garden/orchard.glb`. Koku izvietojumu nosaka `js/bloom.js`. Eksportējot pēc manuālas rediģēšanas, saglabā objektu nosaukumus BirchWood, BirchLeaves, OakWood, OakLeaves un viena koka abām daļām kopīgu lokālo sākumpunktu. Eksporta formāts ir glTF Binary (.glb).
 
 `tools/orchard.py` no jauna ģenerē abus failus, aizstājot manuālos labojumus. Tam vajadzīga tā pati Python vide kā `tools/garden.py`.
+
+## Koka mājiņa un pļava
+
+Jaunais ārējais modelis un pļavas ziedi atrodas failā `tools/homestead.blend`. Pilnīgai ģenerēšanai izmanto Blender 5.3.1 no repozitorija saknes. Komanda pārraksta gan Blender avotu, gan spēles failu. Saglabā manuālos labojumus atsevišķā kopijā.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/homestead.py
+```
+
+Skripts aprēķina virsotņu apkārtnes aizēnojumu ar Blender staru pārbaudēm. Faktūrā koka šķiedra un akmens graudi aizņem atsevišķas joslas. Blender failā krāsas reizina mezgli, bet glTF modelī tās pašas krāsas atrodas atribūtā COLOR_0 līdzās pamatkrāsas faktūrai. Spēle ielādē `assets/garden/homestead.glb.gz`, izmanto vienu TimberCottage ģeometriju visām četrām mājiņām un Wildflowers ģeometriju puķu dobēm. Ja modelis nav pieejams, paliek iepriekšējās versijas fasāde un puķes. Mājiņas lokālā +X ass iet caur durvīm, kuru platums ir 1,2 m. Telpas izskatu un sadursmes pārvalda spēle.
