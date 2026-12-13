@@ -1,7 +1,7 @@
 // 🧸 Jaunie 3D objekti (2.0 komplekts, 1.37.0): viens kopīgs materiāls (toyMaterial), katrs objekts — viens tīkls.
 // Izveidots ar dizaina AI no katalogs.html; spēles moduļi (characters, props, vehicles, bus, farmyard, market) pārsūta savus build* šeit.
 // Mežvidu Draugi — 3D asset kit v2 (three.js r160). Generated 2026-11-20.
-// Usage: import * as A from './mezvidu-assets.js?v=2.6.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
+// Usage: import * as A from './mezvidu-assets.js?v=2.7.0'; scene.add(A.buildAnimal({animal:'lapsa'}).root); each frame: A.MZ.time.value += dt;
 import * as THREE from 'three';
 
 // =====================================================================
@@ -426,8 +426,8 @@ export class Kit {
 function newBuf() { return { pos: [], nor: [], col: [], pbr: [], sway: [], si: [], sw: [], idx: [] }; }
 // Download alongside the menu. A slow connection keeps the original meshes.
 const village = new Map();
-async function loadVillage() {
-  const url = new URL('../assets/village.json.gz', import.meta.url);
+async function loadVillage(file="village") {
+  const url = new URL('../assets/'+file+'.json.gz', import.meta.url);
   url.search = new URL(import.meta.url).search;
   const response = await fetch(url);
   if (!response.ok) throw Error(response.status);
@@ -478,6 +478,12 @@ function villageParts(k,name,paint) {
   return true;
 }
 
+export function landmark(name) {
+  const k = new Kit(927);
+  if (!villageParts(k,name)) return null;
+  return k.build({name,receiveShadow:true});
+}
+
 let refinements = {};
 export let catalogueReady = Promise.resolve();
 if (typeof window !== 'undefined' && typeof DecompressionStream !== 'undefined') {
@@ -489,7 +495,7 @@ if (typeof window !== 'undefined' && typeof DecompressionStream !== 'undefined')
     const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
     refinements = await new Response(stream).json();
   }).catch(error => console.warn('3D catalogue', error));
-  catalogueReady = Promise.all([detailed,base]);
+  catalogueReady = Promise.all([detailed,base,loadVillage('landscape').catch(e=>console.warn('Landscape',e))]);
 }
 function unpack(s) {
   return Int8Array.from(atob(s), c => c.charCodeAt(0));
@@ -1998,44 +2004,46 @@ export function buildCart(color = '#3c9a4a', iceCream = false, goodsKind = 'veg'
 export function buildStall(v) {
   const k = new Kit(32 + v.id.length);
   k.groundAO = 0.35;
-  const W = 3.6, HW = W / 2;
-  k.add(G.rbox(W + 0.4, 0.14, 2.6, 0.04), WOOD_D, { p: [0, 0.07, -0.45], rough: 0.9, fc: (c) => (Math.floor((c.x + 3) / 0.3) % 2 ? shade(WOOD_D, -0.1) : null) });
-  planks(k, W, 0.74, 0.09, WOOD, { p: [0, 0.48, 0.55] }, 4);
-  for (const s of [-1, 1]) planks(k, 0.09, 0.74, 0.75, WOOD, { p: [s * (HW - 0.045), 0.48, 0.2] }, 4);
-  k.add(G.rbox(W + 0.16, 0.08, 0.95, 0.03), WOOD_L, { p: [0, 0.88, 0.25], rough: 0.8 });
-  for (const s of [-1, 1]) {
-    k.add(G.rbox(0.15, 2.8, 0.15, 0.03), '#8a5e38', { p: [s * (HW - 0.05), 1.4, 0.62], rough: 0.85 });
-    k.add(G.rbox(0.15, 3.12, 0.15, 0.03), '#8a5e38', { p: [s * (HW - 0.05), 1.56, -1.55], rough: 0.85 });
+  if (!villageParts(k,'canopy',v.cart)) {
+    const W = 3.6, HW = W / 2;
+    k.add(G.rbox(W + 0.4, 0.14, 2.6, 0.04), WOOD_D, { p: [0, 0.07, -0.45], rough: 0.9, fc: (c) => (Math.floor((c.x + 3) / 0.3) % 2 ? shade(WOOD_D, -0.1) : null) });
+    planks(k, W, 0.74, 0.09, WOOD, { p: [0, 0.48, 0.55] }, 4);
+    for (const s of [-1, 1]) planks(k, 0.09, 0.74, 0.75, WOOD, { p: [s * (HW - 0.045), 0.48, 0.2] }, 4);
+    k.add(G.rbox(W + 0.16, 0.08, 0.95, 0.03), WOOD_L, { p: [0, 0.88, 0.25], rough: 0.8 });
+    for (const s of [-1, 1]) {
+      k.add(G.rbox(0.15, 2.8, 0.15, 0.03), '#8a5e38', { p: [s * (HW - 0.05), 1.4, 0.62], rough: 0.85 });
+      k.add(G.rbox(0.15, 3.12, 0.15, 0.03), '#8a5e38', { p: [s * (HW - 0.05), 1.56, -1.55], rough: 0.85 });
+    }
+    k.add(G.rbox(1.2, 0.36, 0.8, 0.04), WOOD_D, { p: [0, 0.18, -0.85], rough: 0.9 });
+    planks(k, W, 2.3, 0.08, shade(WOOD, -0.05), { p: [0, 1.25, -1.6] }, 9);
+    k.add(G.rbox(W - 0.3, 0.06, 0.36, 0.02), WOOD_L, { p: [0, 1.75, -1.4], rough: 0.8 });
+    // striped awning (scalloped front edge)
+    const D = 2.75, rise = 0.4, len = Math.hypot(D, rise);
+    const aw = new THREE.BoxGeometry(W + 0.5, 0.05, len, 10, 1, 1);
+    k.add(aw, v.cart, { p: [0, 2.98, -0.4], r: [Math.atan2(rise, D), 0, 0], rough: 0.9, grad: [0.85, 1.05], fc: (c) => (Math.floor((c.x + 5) / ((W + 0.5) / 10)) % 2 ? '#f7f2e6' : null) });
+    for (let i = 0; i < 14; i++) {
+      const x = -HW - 0.25 + (i + 0.5) * (W + 0.5) / 14;
+      k.add(G.sph(0.13, 8, 5), i % 2 ? '#f7f2e6' : v.cart, { p: [x, 2.72, 0.95], s: [1, 0.9, 0.16], rough: 0.9 });
+    }
+    // sign posts (sign = label mesh added after)
+    for (const s of [-1, 1]) k.add(G.rbox(0.05, 0.42, 0.05, 0.01), WOOD_D, { p: [s * 1.0, 2.98, 0.96], rough: 0.9 });
+    // jars on back shelf
+    const jarC = ['#d8362a', '#f2c12e', '#6aa83a', '#7a3a8a', '#e8741e', '#2a6ad4'];
+    for (let i = 0; i < 6; i++) {
+      const x = -1.25 + i * 0.5;
+      k.add(G.lathe([[0, 0], [0.095, 0.0], [0.105, 0.04], [0.105, 0.18], [0.08, 0.22], [0, 0.22]], 10), jarC[(i + v.id.length) % 6], { p: [x, 1.78, -1.4], rough: 0.25 });
+      k.add(G.cyl(0.085, 0.085, 0.05, 10), '#f2ead8', { p: [x, 2.02, -1.4], rough: 0.7, vc: (vv) => (vv.y > 2.03 ? '#e45a4a' : null) });
+    }
+    // barrel & crates
+    k.add(G.lathe([[0, -0.4], [0.3, -0.4], [0.35, -0.2], [0.36, 0], [0.35, 0.2], [0.3, 0.4], [0, 0.4]], 14), '#8a5a32', { p: [HW + 0.45, 0.4, 0.3], rough: 0.85, fc: (c) => (Math.abs(c.y) > 0.22 && Math.abs(c.y) < 0.3 ? '#3a3a3c' : (Math.floor((Math.atan2(c.x, c.z) + 4) / 0.45) % 2 ? shade('#8a5a32', -0.1) : null)) });
+    planks(k, 0.6, 0.45, 0.5, '#d8c4a0', { p: [-HW - 0.45, 0.23, 0.15], r: [0, 0.2, 0] }, 3);
+    planks(k, 0.5, 0.35, 0.45, '#d8c4a0', { p: [-HW - 0.4, 0.63, 0.1], r: [0, -0.15, 0] }, 2);
   }
-  k.add(G.rbox(1.2, 0.36, 0.8, 0.04), WOOD_D, { p: [0, 0.18, -0.85], rough: 0.9 });
-  planks(k, W, 2.3, 0.08, shade(WOOD, -0.05), { p: [0, 1.25, -1.6] }, 9);
-  k.add(G.rbox(W - 0.3, 0.06, 0.36, 0.02), WOOD_L, { p: [0, 1.75, -1.4], rough: 0.8 });
-  // striped awning (scalloped front edge)
-  const D = 2.75, rise = 0.4, len = Math.hypot(D, rise);
-  const aw = new THREE.BoxGeometry(W + 0.5, 0.05, len, 10, 1, 1);
-  k.add(aw, v.cart, { p: [0, 2.98, -0.4], r: [Math.atan2(rise, D), 0, 0], rough: 0.9, grad: [0.85, 1.05], fc: (c) => (Math.floor((c.x + 5) / ((W + 0.5) / 10)) % 2 ? '#f7f2e6' : null) });
-  for (let i = 0; i < 14; i++) {
-    const x = -HW - 0.25 + (i + 0.5) * (W + 0.5) / 14;
-    k.add(G.sph(0.13, 8, 5), i % 2 ? '#f7f2e6' : v.cart, { p: [x, 2.72, 0.95], s: [1, 0.9, 0.16], rough: 0.9 });
-  }
-  // sign posts (sign = label mesh added after)
-  for (const s of [-1, 1]) k.add(G.rbox(0.05, 0.42, 0.05, 0.01), WOOD_D, { p: [s * 1.0, 2.98, 0.96], rough: 0.9 });
-  // jars on back shelf
-  const jarC = ['#d8362a', '#f2c12e', '#6aa83a', '#7a3a8a', '#e8741e', '#2a6ad4'];
-  for (let i = 0; i < 6; i++) {
-    const x = -1.25 + i * 0.5;
-    k.add(G.lathe([[0, 0], [0.095, 0.0], [0.105, 0.04], [0.105, 0.18], [0.08, 0.22], [0, 0.22]], 10), jarC[(i + v.id.length) % 6], { p: [x, 1.78, -1.4], rough: 0.25 });
-    k.add(G.cyl(0.085, 0.085, 0.05, 10), '#f2ead8', { p: [x, 2.02, -1.4], rough: 0.7, vc: (vv) => (vv.y > 2.03 ? '#e45a4a' : null) });
-  }
-  // barrel & crates
-  k.add(G.lathe([[0, -0.4], [0.3, -0.4], [0.35, -0.2], [0.36, 0], [0.35, 0.2], [0.3, 0.4], [0, 0.4]], 14), '#8a5a32', { p: [HW + 0.45, 0.4, 0.3], rough: 0.85, fc: (c) => (Math.abs(c.y) > 0.22 && Math.abs(c.y) < 0.3 ? '#3a3a3c' : (Math.floor((Math.atan2(c.x, c.z) + 4) / 0.45) % 2 ? shade('#8a5a32', -0.1) : null)) });
-  planks(k, 0.6, 0.45, 0.5, '#d8c4a0', { p: [-HW - 0.45, 0.23, 0.15], r: [0, 0.2, 0] }, 3);
-  planks(k, 0.5, 0.35, 0.45, '#d8c4a0', { p: [-HW - 0.4, 0.63, 0.1], r: [0, -0.15, 0] }, 2);
   // goods on the counter
   const kind = v.id === 'hats' ? 'hats' : v.id === 'seeds' ? 'seeds' : v.id === 'buyer' ? 'veg' : 'none';
   goods(k, kind, 0.92, 0.25, 3.2);
   const g = k.build({ name: 'stall-' + v.id });
-  const sign = makeSignBoard(v.title, { h: 0.44, minW: 2.4 });
+  const sign = makeSignBoard(v.title.substring(v.title.indexOf(" ")+1), { h: 0.44, minW: 2.4 });
   sign.obj.position.set(0, 3.25, 0.98); g.add(sign.obj);
   if (v.id === 'pets') {
     [['ezitis', -0.95], ['zakitis', 0.05], ['vaverite', 0.95]].forEach(([id, x]) => { const n = buildPet(id); n.root.position.set(x, 0.92, 0.3); g.add(n.root); });

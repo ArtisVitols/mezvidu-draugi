@@ -245,3 +245,25 @@ These ideas are unapproved and unimplemented. Keep each proposed map change sepa
 ## Maintaining this log
 
 For each graphics release, add the date, version, commit, map, visual goal, tools and versions, changed source assets, reason for the design decision, tests and remaining limitations. Save a versioned capture in `docs/garden/history/` before replacing a live preview. Update the material and performance tables when their values change. Keep player-facing notes in Latvian in the README and changelog.
+
+## 2.7.0 · Mobile interface and the remaining three landscapes
+
+The opening illustration combines an original SVG mountain lake, layers of fir trees and a fox wearing a scout scarf. The same artwork carries into loading. The name, character and room screens share a three-step indicator, warm paper background, dark teal type and amber primary action. The 3D character camera follows the preview canvas as the phone rotates. Each animal has its own vector portrait. Nunito variable Latin and Latin Extended and the Noto Emoji fallback ship with their OFL licences in `assets/ui`.
+
+[Start](docs/mobile/name390.jpg) · [Character](docs/mobile/char844.jpg) · [Room](docs/mobile/room390.jpg) · [HUD](docs/mobile/hud.jpg) · [Menu](docs/mobile/menu.jpg) · [Inventory](docs/mobile/bag.jpg)
+
+Blender 5.3.1 builds the six scenery collections in [landscape.blend](tools/landscape.blend). Run the following from the web repository to regenerate the editable scene and compressed browser data.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/landscape.py
+```
+
+The shared mesh exporter triangulates the geometry and bakes occlusion into vertex data. Three.js uses the existing material pipeline, including vendor-specific cloth colour. These models use vertex shading and procedural materials. The original builders remain available if the compressed pack fails to load.
+
+- [Market](docs/mobile/e.jpg) has striped canvas canopies, stocked shelves, timber counters and lanterns. The surrounding cottages have new porches, planted window boxes and shutters.
+- [Circuit](docs/mobile/w.jpg) uses the existing start-line transform for the steel frame and signal lenses. The lights are decorative. The grandstand sits opposite the pit entrance.
+- [Trail](docs/mobile/s.jpg) has timber portals outside both ends of the repairable bridge. Flowering ground cover shares the understory instance batches. The trail now uses the forest tree generator, with branches and wind-driven foliage up close and a rendered atlas farther away. The screenshot shows the bridge before its repair quest.
+
+The forest and circuit use individual grass blades. Their basic terrain materials and the trail's basic terrain mix two scales of moss detail. Photo mode keeps the existing photographic ground materials. The forest and trail share the garden sun direction and moving insects. The other summer maps reuse the garden cloud texture.
+
+The Playwright tests in `tools/tests/interface.mjs` and `tools/tests/landscape.mjs` use URL, CHROME and a writable SHOTS directory. Set PLAY=1 to continue past room selection into solo play. The landscape test uses saved-position entry followed by zone transitions and captures the lowest preset by default. The catalogue test blocks both replacement model packs to check fallback coverage.

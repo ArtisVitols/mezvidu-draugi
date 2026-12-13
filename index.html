@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#2f7d32">
-<meta name="app-version" content="2.6.0">
+<meta name="theme-color" content="#103e43">
+<meta name="app-version" content="2.7.0">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
 <title>Mežvidu Draugi</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=2.6.0">
+<link rel="stylesheet" href="css/style.css?v=2.7.0">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">
 { "imports": {
@@ -22,6 +22,30 @@
 </script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="ui-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="ui-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+<symbol id="ui-person" viewBox="0 0 24 24"><path d="M5 21v-2a7 5 0 0 1 14 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></symbol>
+<symbol id="ui-friends" viewBox="0 0 24 24"><path d="M3 20v-1a6 5 0 0 1 12 0v1M12.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0M16 4q6 3 0 6m1 4q5 1 4 6"/></symbol>
+<symbol id="ui-bag" viewBox="0 0 24 24"><path d="M9 5q0-5 6 0M5 20q-1 0-1-2V11a8 7 0 0 1 16 0v7q0 2-1 2zM8 20v-6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6M10 9h4"/></symbol>
+<symbol id="ui-quests" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 13l3 3 5-5"/></symbol>
+<symbol id="ui-games" viewBox="0 0 24 24"><path d="M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3ZM8 8h.1M12 12h.1M16 16h.1"/></symbol>
+<symbol id="ui-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="ui-emote" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-8 8H4l1-4a8 8 0 1 1 15-4M9 10h.1m5.9 0h.1M9 14q3 4 6 0"/></symbol>
+<symbol id="ui-jump" viewBox="0 0 24 24"><path d="M5 11l7-7 7 7M12 4v13M6 20h12"/></symbol>
+<symbol id="ui-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="ui-leaf" viewBox="0 0 24 24"><path d="M12 21v-7Q12 4 22 4q0 10-10 10M12 17Q2 17 2 7q10 0 10 10"/></symbol>
+<symbol id="ui-house" viewBox="0 0 24 24"><path d="M2 11l10-8 10 8M5 10v10h5v-6h4v6h5V10"/></symbol>
+<symbol id="ui-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="ui-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="ui-brake" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M10 9v6m4-6v6"/></symbol>
+<symbol id="ui-gas" viewBox="0 0 24 24"><path d="M6 17l6-6 6 6M6 10l6-6 6 6"/></symbol>
+<symbol id="ui-play" viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z"/></symbol>
+<symbol id="ui-map" viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/></symbol>
+<symbol id="ui-book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+<symbol id="ui-settings" viewBox="0 0 24 24"><path d="M4 7h3m5 0h8M4 17h8m5 0h3M7 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M12 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></symbol>
+<symbol id="ui-pin" viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0q0 5-8 13ZM9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></symbol>
+</defs></svg>
 <canvas id="game"></canvas>
 <div id="touch"></div>
 <div id="joy-base"><div id="joy-knob"></div></div>
@@ -33,13 +57,13 @@
   </div>
   <div id="hud-tr">
     <button class="pill" id="btn-room">👥 1/4</button>
-    <button class="round" id="btn-bag" title="Soma">🎒</button>
-    <button class="round" id="btn-quests" title="Uzdevumi">📜</button>
-    <button class="round" id="btn-games" title="Spēles">🎲</button>
-    <button class="round" id="btn-menu" title="Izvēlne">☰</button>
+    <button class="round" id="btn-bag" title="Soma" aria-label="Soma"><svg class="ui-icon" aria-hidden="true"><use href="#ui-bag"/></svg></button>
+    <button class="round" id="btn-quests" title="Uzdevumi" aria-label="Uzdevumi"><svg class="ui-icon" aria-hidden="true"><use href="#ui-quests"/></svg></button>
+    <button class="round" id="btn-games" title="Spēles" aria-label="Spēles"><svg class="ui-icon" aria-hidden="true"><use href="#ui-games"/></svg></button>
+    <button class="round" id="btn-menu" title="Izvēlne" aria-label="Izvēlne"><svg class="ui-icon" aria-hidden="true"><use href="#ui-menu"/></svg></button>
   </div>
   <div id="team-bar" class="pill"></div>
-  <div id="toasts"></div>
+  <div aria-live="polite" id="toasts"></div>
   <div id="race-hud" class="hidden"></div>
   <div id="mg-hud" class="hidden"></div>
   <div id="snow-hud" class="hidden"></div>
@@ -56,18 +80,18 @@
   <div id="hide-cover" class="hidden"></div>
   <div id="countdown" class="hidden"></div>
   <div id="hud-bl">
-    <button id="btn-brake" class="drive-btn brake">🛑<span>Bremze</span></button>
-    <button id="btn-gas" class="drive-btn gas">⛽<span>Gāze</span></button>
+    <button id="btn-brake" class="drive-btn brake" aria-label="Bremze"><svg class="ui-icon" aria-hidden="true"><use href="#ui-brake"/></svg><span>Bremze</span></button>
+    <button id="btn-gas" class="drive-btn gas" aria-label="Gāze"><svg class="ui-icon" aria-hidden="true"><use href="#ui-gas"/></svg><span>Gāze</span></button>
   </div>
   <div id="hud-br">
     <button id="btn-action" class="hidden"></button>
     <div class="br-row" id="steer-row">
-      <button id="btn-left" class="drive-btn steer">◀</button>
-      <button id="btn-right" class="drive-btn steer">▶</button>
+      <button id="btn-left" class="drive-btn steer" aria-label="Pa kreisi"><svg class="ui-icon" aria-hidden="true"><use href="#ui-left"/></svg></button>
+      <button id="btn-right" class="drive-btn steer" aria-label="Pa labi"><svg class="ui-icon" aria-hidden="true"><use href="#ui-right"/></svg></button>
     </div>
     <div class="br-row" id="walk-row">
-      <button id="btn-emote" class="round">💬</button>
-      <button id="btn-jump" class="round big">⤒</button>
+      <button id="btn-emote" class="round" aria-label="Emocijas"><svg class="ui-icon" aria-hidden="true"><use href="#ui-emote"/></svg></button>
+      <button id="btn-jump" class="round big" aria-label="Lēkt"><svg class="ui-icon" aria-hidden="true"><use href="#ui-jump"/></svg></button>
     </div>
   </div>
   <div id="hud-bc">
@@ -77,61 +101,54 @@
   <div id="emote-menu" class="hidden"></div>
 </div>
 
-<div id="panel" class="hidden">
+<div role="dialog" aria-modal="true" aria-labelledby="panel-title" id="panel" class="hidden">
   <div class="panel-box">
-    <div class="panel-head"><h2 id="panel-title"></h2><button id="panel-close">✕</button></div>
+    <div class="panel-head"><h2 id="panel-title"></h2><button id="panel-close" aria-label="Aizvērt"><svg class="ui-icon" aria-hidden="true"><use href="#ui-close"/></svg></button></div>
     <div id="panel-body"></div>
   </div>
 </div>
 
-<div id="menu">
-  <div class="menu-bg" aria-hidden="true">
-    <div class="sun"></div>
-    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
-    <svg class="hills" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice">
-      <path d="M0 250 Q150 170 320 230 T640 210 T960 230 T1200 200 V400 H0Z" fill="#7cc46a" opacity=".55"/>
-      <g fill="#2f7d4a" opacity=".55">
-        <path d="M90 240 l22-70 22 70z"/><path d="M130 236 l18-56 18 56z"/><path d="M840 230 l24-78 24 78z"/><path d="M885 232 l18-58 18 58z"/><path d="M1040 222 l20-64 20 64z"/>
-      </g>
-      <path d="M0 300 Q200 230 420 290 T820 280 T1200 260 V400 H0Z" fill="#4fa456"/>
-      <g fill="#24603a">
-        <path d="M300 300 l26-86 26 86z"/><path d="M345 300 l20-64 20 64z"/><path d="M640 292 l28-92 28 92z"/><path d="M690 296 l20-66 20 66z"/><path d="M1000 286 l24-80 24 80z"/>
-      </g>
-      <path d="M0 350 Q260 300 560 345 T1200 330 V400 H0Z" fill="#357f45"/>
-    </svg>
+<div id="menu" data-step="name">
+  <div class="version" id="version"></div>
+  <div class="menu-bg" aria-hidden="true"></div>
+  <div class="brand">
+    <h1>Mežvidu <span>Draugi</span></h1>
+    <img class="mascot" src="assets/ui/fox.svg" alt="">
   </div>
   <div class="menu-box" id="scr-name">
-    <div class="logo"><div class="logo-ic">🦊</div><h1>Mežvidu <span>Draugi</span></h1></div>
-    <p class="sub">Kopīga piedzīvojumu pasaule līdz 4 draugiem</p>
-    <div class="steps"><i class="on"></i><i></i><i></i></div>
-    <label for="in-name">Tavs vārds</label>
-    <input id="in-name" maxlength="14" placeholder="Ieraksti savu vārdu" autocomplete="off">
+    <div class="steps" aria-label="1. solis no 3"><b>Vārds</b><i class="on"></i><i></i><i></i></div>
+    <h2><label for="in-name">Kā tevi sauc?</label></h2>
+    <p class="sub">Izvēlies vārdu savam piedzīvojumam.</p>
+    <div class="field"><svg class="ui-icon" aria-hidden="true"><use href="#ui-person"/></svg><input id="in-name" maxlength="14" placeholder="Tavs vārds" autocomplete="off" enterkeyhint="next" aria-describedby="name-error"></div>
+    <div id="name-error" role="alert"></div>
     <div id="profiles"></div>
-    <button class="btn primary" id="btn-name-ok">Tālāk ➜</button>
-    <div class="version" id="version"></div>
+    <button class="btn primary" id="btn-name-ok">Tālāk <svg class="ui-icon" aria-hidden="true"><use href="#ui-arrow"/></svg></button>
+    <div class="players"><svg class="ui-icon" aria-hidden="true"><use href="#ui-friends"/></svg> 1–4 spēlētāji</div>
   </div>
 
   <div class="menu-box hidden" id="scr-char">
-    <div class="steps"><i class="done"></i><i class="on"></i><i></i></div>
+    <div class="steps" aria-label="2. solis no 3"><b>Tēls</b><i class="done"></i><i class="on"></i><i></i></div>
     <h2>Izvēlies savu tēlu</h2>
-    <canvas id="preview" width="300" height="220"></canvas>
+    <canvas aria-label="Tava tēla priekšskatījums" id="preview" width="300" height="220"></canvas>
+    <div class="choices">
     <div class="grid" id="animal-grid"></div>
     <label>Kažoka krāsa</label>
     <div class="swatches" id="fur-sw"></div>
     <label>Krekla krāsa</label>
     <div class="swatches" id="shirt-sw"></div>
+    </div>
     <div class="row">
-      <button class="btn" id="btn-char-back">⬅</button>
-      <button class="btn primary" id="btn-char-ok">Tālāk ➜</button>
+      <button class="btn" id="btn-char-back" aria-label="Atpakaļ"><svg class="ui-icon" aria-hidden="true"><use href="#ui-back"/></svg></button>
+      <button class="btn primary" id="btn-char-ok">Tālāk <svg class="ui-icon" aria-hidden="true"><use href="#ui-arrow"/></svg></button>
     </div>
   </div>
 
   <div class="menu-box hidden" id="scr-room">
-    <div class="steps"><i class="done"></i><i class="done"></i><i class="on"></i></div>
+    <div class="steps" aria-label="3. solis no 3"><b>Spēle</b><i class="done"></i><i class="done"></i><i class="on"></i></div>
     <h2>Sveiks, <span id="hello-name"></span>!</h2>
     <p class="sub" id="save-info"></p>
     <div id="game-pick">
-      <label for="sel-game">🎮 Spēle (izvēlas istabas veidotājs)</label>
+      <label for="sel-game">Spēle istabas veidotājam</label>
       <select id="sel-game"></select>
       <div id="new-game" class="hidden">
         <input id="in-gname" maxlength="24" placeholder="Jaunās spēles nosaukums" autocomplete="off">
@@ -144,19 +161,19 @@
     <button class="btn primary big" id="btn-host">🏠 Izveidot istabu</button>
     <div class="or"><span>vai pievienojies draugam</span></div>
     <div class="join-row">
-      <input id="in-code" maxlength="5" placeholder="KODS" autocomplete="off" autocapitalize="characters">
-      <button class="btn big" id="btn-join">🚪 Pievienoties</button>
+      <input id="in-code" aria-label="Istabas kods" maxlength="5" placeholder="KODS" autocomplete="off" autocapitalize="characters">
+      <button class="btn big" id="btn-join">Pievienoties</button>
     </div>
-    <button class="btn small" id="btn-solo">🌲 Spēlēt vienam (bez interneta)</button>
-    <div id="room-status"></div>
-    <button class="btn small ghost" id="btn-room-back">⬅ Atpakaļ</button>
+    <button class="btn small" id="btn-solo"><svg class="ui-icon" aria-hidden="true"><use href="#ui-play"/></svg> Spēlēt vienam</button>
+    <div role="status" id="room-status"></div>
+    <button class="btn small ghost" id="btn-room-back"><svg class="ui-icon" aria-hidden="true"><use href="#ui-back"/></svg> Atpakaļ</button>
   </div>
 </div>
 
-<div id="loading" class="hidden"><div class="spinner"></div><div id="loading-text">Veidojam pasauli…</div><div id="loading-prog"><div id="loading-bar"></div></div><div id="loading-pc"></div></div>
+<div id="loading" class="hidden"><img class="load-fox" src="assets/ui/fox.svg" alt=""><div id="loading-text">Veidojam pasauli…</div><div id="loading-prog"><div id="loading-bar"></div></div><div id="loading-pc"></div></div>
 
 <div id="rotate-hint">📱↻ Pagriez telefonu guļus labākai spēlei</div>
 
-<script type="module" src="js/main.js?v=2.6.0"></script>
+<script type="module" src="js/main.js?v=2.7.0"></script>
 </body>
 </html>

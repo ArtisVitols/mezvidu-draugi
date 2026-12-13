@@ -1,36 +1,36 @@
-import { prepareWinter, winterSun } from './alpine.js?v=2.6.0';
-import { gardenSun } from './summer.js?v=2.6.0';
+import { prepareWinter, winterSun } from './alpine.js?v=2.7.0';
+import { gardenSun } from './summer.js?v=2.7.0';
 import * as THREE from 'three';
-import { World, WATER_Y, TRACK_Y, TRACK_N, TRACK_WIDTH, GARDEN_SLOTS, plotSign, yardPart, VENDORS, SPAWN, VILLAGE_Y, HALF, SIZE, PLAY_RADIUS } from './world.js?v=2.6.0';
-import { buildAnimal, buildNPC, buildKart, buildCart, buildMushroom, buildStar, buildCrop, flattenStatic } from './characters.js?v=2.6.0';
-import { Controls } from './controls.js?v=2.6.0';
+import { World, WATER_Y, TRACK_Y, TRACK_N, TRACK_WIDTH, GARDEN_SLOTS, plotSign, yardPart, VENDORS, SPAWN, VILLAGE_Y, HALF, SIZE, PLAY_RADIUS } from './world.js?v=2.7.0';
+import { buildAnimal, buildNPC, buildKart, buildCart, buildMushroom, buildStar, buildCrop, flattenStatic } from './characters.js?v=2.7.0';
+import { Controls } from './controls.js?v=2.7.0';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { WORLD_SEED, CROPS, MUSHROOMS, HATS, KART_COLORS, ICE_CREAM_PRICE, QUESTS, NPC_TYPES, EMOTES, RACE_LAPS, ANIMALS, TREES, FRUITS, CLOTHES, SLOTS, DECOR } from './data.js?v=2.6.0';
-import { writeSave } from './save.js?v=2.6.0';
-import { Sound } from './sound.js?v=2.6.0';
-import { getVolume, setVolume, getFxVolume, setFxVolume, getVoiceVolume, setVoiceVolume, voice, voiceOn, setVoiceOn } from './audio.js?v=2.6.0';
-import { BugSpot } from './bugspot.js?v=2.6.0';
-import { VERSION, BUILD_DATE } from './version.js?v=2.6.0';
-import { makeTextSprite, makeTag, angleLerp, clamp, lerp, smoothstep, canvasTexture } from './util.js?v=2.6.0';
-import { $, toast, showPanel, refreshPanel, closePanel, panelOpen, el, itemRow, sfx, fmtTime } from './ui.js?v=2.6.0';
-import { icon, iconEl, fishSvg } from './icons.js?v=2.6.0';
-import { Activities, makeTeam } from './activities.js?v=2.6.0';
-import { Quality, QUALITY, Q_MODES, loadQualityMode, startLevel, statsWanted } from './quality.js?v=2.6.0';
-import { hdrEnvironment } from './gfx.js?v=2.6.0';
-import { buildRod, buildDecor } from './props.js?v=2.6.0';
-import { buildStall, buildBunting } from './market.js?v=2.6.0';
-import { InstanceField } from './instancing.js?v=2.6.0';
-import { WinterZone, Winter, winterMap, WINTER_ICONS } from './winter.js?v=2.6.0';
-import { Vehicles } from './vehicles.js?v=2.6.0';
-import { Farm, fmtLeft } from './farm.js?v=2.6.0';
-import { PlainZone, ZONES, ZONE_IDS, DIRS, ZONE_HALF, CROSS_AT, zoneOffset, zoneBounds, alongLat, neighbour, openSides, freeGpu, plainRoads, smoothRoad, FARM, FOREST, RACE } from './zones.js?v=2.6.0';
-import { FISH, BERRIES, COOKED, PETS, PLACES, MAP_PIECES, WEEKLY_REWARD } from './data.js?v=2.6.0';
-import { plotOf } from './world.js?v=2.6.0';
-import { kartClamp } from './racetrack.js?v=2.6.0';
-import { Bus, BUS_STOPS } from './bus.js?v=2.6.0';
-import { Garden, UNLOCK } from './garden.js?v=2.6.0';
-import { MZ } from './assets.js?v=2.6.0';
-import { TrailZone, Trail, trailMap, trailIcons, trailItem, TASKS as TRAIL_TASKS } from './trail.js?v=2.6.0';
+import { WORLD_SEED, CROPS, MUSHROOMS, HATS, KART_COLORS, ICE_CREAM_PRICE, QUESTS, NPC_TYPES, EMOTES, RACE_LAPS, ANIMALS, TREES, FRUITS, CLOTHES, SLOTS, DECOR } from './data.js?v=2.7.0';
+import { writeSave } from './save.js?v=2.7.0';
+import { Sound } from './sound.js?v=2.7.0';
+import { getVolume, setVolume, getFxVolume, setFxVolume, getVoiceVolume, setVoiceVolume, voice, voiceOn, setVoiceOn } from './audio.js?v=2.7.0';
+import { BugSpot } from './bugspot.js?v=2.7.0';
+import { VERSION, BUILD_DATE } from './version.js?v=2.7.0';
+import { makeTextSprite, makeTag, angleLerp, clamp, lerp, smoothstep, canvasTexture } from './util.js?v=2.7.0';
+import { $, toast, showPanel, refreshPanel, closePanel, panelOpen, el, itemRow, sfx, fmtTime } from './ui.js?v=2.7.0';
+import { icon, iconEl, fishSvg } from './icons.js?v=2.7.0';
+import { Activities, makeTeam } from './activities.js?v=2.7.0';
+import { Quality, QUALITY, Q_MODES, loadQualityMode, startLevel, statsWanted } from './quality.js?v=2.7.0';
+import { hdrEnvironment } from './gfx.js?v=2.7.0';
+import { buildRod, buildDecor } from './props.js?v=2.7.0';
+import { buildStall, buildBunting } from './market.js?v=2.7.0';
+import { InstanceField } from './instancing.js?v=2.7.0';
+import { WinterZone, Winter, winterMap, WINTER_ICONS } from './winter.js?v=2.7.0';
+import { Vehicles } from './vehicles.js?v=2.7.0';
+import { Farm, fmtLeft } from './farm.js?v=2.7.0';
+import { PlainZone, ZONES, ZONE_IDS, DIRS, ZONE_HALF, CROSS_AT, zoneOffset, zoneBounds, alongLat, neighbour, openSides, freeGpu, plainRoads, smoothRoad, FARM, FOREST, RACE } from './zones.js?v=2.7.0';
+import { FISH, BERRIES, COOKED, PETS, PLACES, MAP_PIECES, WEEKLY_REWARD } from './data.js?v=2.7.0';
+import { plotOf } from './world.js?v=2.7.0';
+import { kartClamp } from './racetrack.js?v=2.7.0';
+import { Bus, BUS_STOPS } from './bus.js?v=2.7.0';
+import { Garden, UNLOCK } from './garden.js?v=2.7.0';
+import { MZ } from './assets.js?v=2.7.0';
+import { TrailZone, Trail, trailMap, trailIcons, trailItem, TASKS as TRAIL_TASKS } from './trail.js?v=2.7.0';
 
 const ANIM = ['idle', 'walk', 'run', 'jump', 'swim', 'sit', 'pet', 'wave', 'fish', 'ski', 'lift', 'throw'];
 const MUSH_RESPAWN = 120000;
@@ -340,7 +340,7 @@ export class Game {
       av.root.rotation.y = face;
       for (let k = 0; k < 30; k++) av.animate(0.05, 'idle', 0);
       const n = makeTextSprite(v.name, { fontSize: 36 });
-      n.position.set(0, 2.2, 0);
+      n.position.set(0, 1.74, .55);
       av.root.add(n);
       market.add(av.root);
       // lete un būdas sienas — šķērslis (pircēji stāv priekšā)
@@ -888,10 +888,10 @@ export class Game {
 
   updateRoomButton() {
     const n = 1 + this.remotes.size;
-    $('btn-room').textContent = this.net.offline ? '🌲 Viens' : `👥 ${n}/4 · ${this.roomCode}`;
+    $('btn-room').textContent = this.net.offline ? 'Viens' : `${n}/4 · ${this.roomCode}`;
   }
 
-  updateCoins() { $('coins').textContent = `🪙 ${this.save.coins}`; }
+  updateCoins() { $('coins').textContent = String(this.save.coins); }
 
   // rokās nesamais: dārza rotājums vai takas priekšmets ('t:<veids>')
   carryModel(k) { return k.startsWith('t:') ? trailItem(k.slice(2)).clone() : buildDecor(k); }
@@ -1667,12 +1667,12 @@ export class Game {
   updateSun(dt) {
     const p = this.me.pos;
     const winter=this.zone==='n';
-    this.sunDir.copy(winter ? winterSun : this.zone === FARM ? gardenSun : this.defaultSun);
+    this.sunDir.copy(winter ? winterSun : this.zone === RACE ? this.defaultSun : gardenSun);
     const sx = Math.round(p.x / 4) * 4, sz = Math.round(p.z / 4) * 4;
     this.sun.target.position.set(sx, p.y, sz);
     this.sun.position.set(sx + this.sunDir.x * 120, p.y + this.sunDir.y * 120, sz + this.sunDir.z * 120);
     this.sky.position.copy(this.camera.position);
-    const summer = this.zone === FARM;
+    const summer = !winter && this.zone !== RACE;
     if (this.lightZone !== this.zone || this.lightQuality !== this.Q) {
       this.lightZone = this.zone;
       this.lightQuality = this.Q;
@@ -1684,13 +1684,13 @@ export class Game {
       fog.near = this.Q.fog[0] * (summer ? .43 : 1);
       fog.far = this.Q.fog[1] * (summer ? .73 : 1);
       const sc = this.sun.shadow.camera;
-      const radius = summer || winter ? (this.Q.cheap ? 19 : 31) : 45;
+      const radius = this.Q.cheap ? 19 : 31;
       sc.left = sc.bottom = -radius;
       sc.right = sc.top = radius;
       sc.updateProjectionMatrix();
       this.sky.material.uniforms.turbidity.value = winter ? 3.2 : summer ? 2.85 : 2.5;
     }
-    if (summer) this.farmW.updateLife(p,dt);
+    if (summer) this.terr.updateLife?.(p,dt);
     this.autoQuality(); // grafikas līmenis pēc fps (quality.js)
   }
 
@@ -2731,16 +2731,16 @@ export class Game {
       const gi = this.gameInfo || {};
       b.append(el('div', { className: 'menu-hello' }, el('b', {}, `${this.save.name}`), el('span', {}, ` · 🎮 ${gi.name || 'Pirmā spēle'}${gi.id ? ' #' + gi.id : ''} · 🪙 ${this.save.coins}`)));
       const grid = el('div', { className: 'mgrid' });
-      const tile = (ic, name, sub, cls, fn) => grid.append(el('button', { className: 'mtile ' + cls, onclick: fn }, el('span', { className: 'mi' }, ic), el('span', { className: 'mn' }, name), el('span', { className: 'ms' }, sub)));
-      tile('📖', 'Pamācība', 'Kā spēlēt', 't-blue', () => this.openManual());
-      tile('⚙️', 'Iestatījumi', 'Grafika, ekrāns', 't-grey', () => this.openSettings());
-      tile('🎒', 'Soma', 'Lietas un drēbes', 't-orange', () => this.openBag());
-      tile('📜', 'Uzdevumi', 'Balvas', 't-yellow', () => this.openQuests());
-      tile('🌱', 'Mans dārzs', `${this.gardenLvl()}. līmenis`, 't-green', () => this.openGardenInfo());
-      tile('👥', 'Istaba', this.net.offline ? 'Viens' : `Kods ${this.roomCode}`, 't-purple', () => this.openRoom());
-      tile('🗺️', 'Karte', 'Visas zemes', 't-teal', () => { closePanel(); this.openBigMap(); });
-      tile('🎲', 'Spēles', 'Ar draugiem', 't-pink', () => this.openGames());
-      tile('🐞', 'Kļūdas vieta', 'Saglabāt / turpināt', 't-grey', () => this.openBugSpot());
+      const tile = (ic, name, sub, cls, fn) => grid.append(el('button', { className: 'mtile ' + cls, onclick: fn }, el('span', { className: 'mi', html: `<svg class="ui-icon" aria-hidden="true"><use href="#ui-${ic}"/></svg>` }), el('span', { className: 'mn' }, name), el('span', { className: 'ms' }, sub)));
+      tile('book', 'Pamācība', 'Kā spēlēt', 't-blue', () => this.openManual());
+      tile('settings', 'Iestatījumi', 'Grafika, ekrāns', 't-grey', () => this.openSettings());
+      tile('bag', 'Soma', 'Lietas un drēbes', 't-orange', () => this.openBag());
+      tile('quests', 'Uzdevumi', 'Balvas', 't-yellow', () => this.openQuests());
+      tile('leaf', 'Mans dārzs', `${this.gardenLvl()}. līmenis`, 't-green', () => this.openGardenInfo());
+      tile('friends', 'Istaba', this.net.offline ? 'Viens' : `Kods ${this.roomCode}`, 't-purple', () => this.openRoom());
+      tile('map', 'Karte', 'Visas zemes', 't-teal', () => { closePanel(); this.openBigMap(); });
+      tile('games', 'Spēles', 'Ar draugiem', 't-pink', () => this.openGames());
+      tile('pin', 'Kļūdas vieta', 'Saglabāt / turpināt', 't-grey', () => this.openBugSpot());
       b.append(grid);
       const row = el('div', { className: 'mrow' });
       row.append(el('button', { className: 'mbtn', onclick: () => { this.persist(); toast('💾 Saglabāts!', 'good'); } }, '💾 Saglabāt'));

@@ -1,3 +1,4 @@
+import { summerClouds, gardenLife, woodlandGround } from './summer.js?v=2.7.0';
 // 🧭 Piedzīvojumu mežs (dienvidu zeme 's', 1.39.0): 630 × 1260 m — 2× garāka par citām zemēm, stiepjas uz dienvidiem.
 // Biezs mežs ar līkumotu taku no sētas robežas līdz jūrai. Pa ceļam 5 divkājaini meža iedzīvotāji (NPC), katrs lūdz
 // komandai palīdzēt (sanest malku, salasīt riekstus, ienest ābolus, atnest dēļus tiltam, salasīt gliemežvākus).
@@ -6,17 +7,17 @@
 // TrailZone — zemes modelis (uzbūvē, ieejot, izmet, izejot). Trail — Game papildinājums (darbības, tīkls, panelis).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ZONE_HALF, SOUTH_END, GROUND_Y, CROSS_AT, smoothRoad, RoadIndex, buildRoadMesh, roadMaterial, disposeTree, buildBorderPosts, wood, ZONE_IDS } from './zones.js?v=2.6.0';
-import { WATER_Y } from './world.js?v=2.6.0';
-import { makeTextSprite, makeTag, makeSignBoard, canvasTexture, noiseTexture, smoothstep, lerp, clamp } from './util.js?v=2.6.0';
-import { buildAnimal } from './characters.js?v=2.6.0';
-import * as A from './assets.js?v=2.6.0';
-import { InstanceField } from './instancing.js?v=2.6.0';
-import { makeNoise2D, mulberry32 } from './noise.js?v=2.6.0';
-import { $, toast, showPanel, refreshPanel, closePanel, panelOpen, el, sfx } from './ui.js?v=2.6.0';
-import { HATS } from './data.js?v=2.6.0';
-import { TrailLife } from './wildlife.js?v=2.6.0';
-import { voice, stopVoice } from './audio.js?v=2.6.0';
+import { ZONE_HALF, SOUTH_END, GROUND_Y, CROSS_AT, smoothRoad, RoadIndex, buildRoadMesh, roadMaterial, disposeTree, buildBorderPosts, wood, ZONE_IDS } from './zones.js?v=2.7.0';
+import { WATER_Y, Woodland } from './world.js?v=2.7.0';
+import { makeTextSprite, makeTag, makeSignBoard, canvasTexture, noiseTexture, smoothstep, lerp, clamp } from './util.js?v=2.7.0';
+import { buildAnimal } from './characters.js?v=2.7.0';
+import * as A from './assets.js?v=2.7.0';
+import { InstanceField } from './instancing.js?v=2.7.0';
+import { makeNoise2D, mulberry32 } from './noise.js?v=2.7.0';
+import { $, toast, showPanel, refreshPanel, closePanel, panelOpen, el, sfx } from './ui.js?v=2.7.0';
+import { HATS } from './data.js?v=2.7.0';
+import { TrailLife } from './wildlife.js?v=2.7.0';
+import { voice, stopVoice } from './audio.js?v=2.7.0';
 
 const SEED = 4711, TAU = Math.PI * 2, H = ZONE_HALF;
 // krasts (ūdens mala) un strauts — tīras funkcijas (tās izmanto arī karte)
@@ -619,7 +620,7 @@ export function trailIcons(tr) {
 
 // ---------- modeļi ----------
 // priekšmetu modeļi (rokās un uz zemes)
-import { tplCache, kitTpl, trailItem, lowTree, underTpl } from './field.js?v=2.6.0';
+import { tplCache, kitTpl, trailItem, underTpl } from './field.js?v=2.7.0';
 export { trailItem };
 const cloneItem = (kind, sc = 1) => { const o = trailItem(kind).clone(); o.scale.setScalar(sc); return o; };
 const ITEM_SCALE = { malka: 1, rieksti: 1.8, abols: 1.4, delis: 1, gliemezis: 1.9, zivs: 1.5 };
@@ -686,8 +687,11 @@ function rockTpl(kind) {
 const X0 = -400, Z0 = -400, CELL = 3.125, NX = 256, NZ = 448, TILE = 64, TLOD = [90, 220];
 let heightCache = null;
 
-export class TrailZone {
+export class TrailZone extends Woodland {
   constructor(id, game) {
+    super();
+    this.seed=SEED;
+    this.renderer=game.renderer;
     this.id = id;
     this.game = game;
     this.hi = !!(game.Q && game.Q.photo);
@@ -833,17 +837,23 @@ export class TrailZone {
       const k = d < TLOD[0] ? 0 : d < TLOD[1] ? 1 : 2;
       if (k !== t.k) { t.lods[t.k].visible = false; t.lods[k].visible = true; t.k = k; }
     }
-    if (!this.trees) return;
+    if (!this.lodChunks) return;
     const far = Math.min(this.viewFar || 360, 420);
-    this.trees.update(x, z);
-    this.treesLo.view = far;
-    this.treesLo.update(x, z);
+    this.farCull=far;
+    this.treeNear=this.hi ? 112 : 84;
+    this.updateTrees(x,z);
     this.under.view = Math.min(60, far);
     this.under.update(x, z);
     this.rocks.view = Math.min(170, far);
     this.rocks.update(x, z);
   }
-  updateClouds() { /* */ }
+  updateClouds(dt,cam) {
+    if(!cam || !this.clouds) return;
+    for(const c of this.clouds.children) {
+      c.position.x+=dt*.85;
+      for(const axis of ['x','z']) c.position[axis]+=410*Math.round((cam[axis]-c.position[axis])/410);
+    }
+  }
 
   build(parent) {
     const G = this.group;
@@ -852,17 +862,16 @@ export class TrailZone {
     // koki (tuvumā pilni, tālumā vienkārši) un pamežs
     const trees = trailTrees();
     for (const t of trees) if (Math.abs(t.x) < H + 2) this.addCollider(t.x, t.z, 0.42 * t.s);
-    this.trees = new InstanceField(trees, (k) => A.buildTree(k), { chunk: 48, view: 58 });
-    this.trees.build(G);
-    this.treesLo = new InstanceField(trees, (k) => lowTree(k), { chunk: 48, view: 360, minView: 58 });
-    this.treesLo.build(G);
+    const lists={egle:[],priede:[],berzs:[],ozols:[],bush:[]};
+    for(const t of trees) lists[t.kind].push(t);
+    for(const t of underList) if(t.kind==='kr') lists.bush.push(t);
+    this.plantTrees(lists);
     for (const u of underList) if (u.kind === 'ak') this.addCollider(u.x, u.z, 0.45 * u.s);
     // 1.45.0: sadursmes aplis nekad nesniedzas uz takas (vismaz 0,7 m brīvs no takas malas)
     for (const r of rockList) { const td = this.lay.idx.near(r.x, r.z).d, rad = Math.min(1.05 * r.s, td - TRAIL_HW - 0.7); if (rad > 0.25) this.addCollider(r.x, r.z, rad); }
     this.rocks = new InstanceField(rockList, (k) => rockTpl(k), { chunk: 48, view: 170 });
     this.rocks.build(G);
-    this.under = new InstanceField(underList, (k) => underTpl(k), { chunk: 48, view: 60 });
-    this.under.build(G);
+    const groundPlants=underList.filter(t=>t.kind!=='kr');
     // taka (šaurāks ceļš; pie tilta un pludmalē nezīmē)
     const segs = [];
     let cur = [];
@@ -874,6 +883,32 @@ export class TrailZone {
     G.add(buildRoadMesh(segs, (x, z) => this.getHeight(x, z), 0.05, TRAIL_HW, pathMaterial()));
     this.buildStops(G);
     this.buildBridge(G);
+    summerClouds(this);
+    gardenLife(this);
+    const arch=A.landmark('trailArch'), heath=A.landmark('heath');
+    for(const side of [-1,1]) {
+      const z=BZ+side*(BRIDGE.hl+1.5);
+      if(arch) {
+        const entry=arch.clone();
+        entry.position.set(BRIDGE.x,this.getHeight(BRIDGE.x,z),z);
+        G.add(entry);
+        for(const dx of [-1.89,1.89]) this.addCollider(BRIDGE.x+dx,z,.19);
+      }
+    }
+    this.bridgeCenter={x:BRIDGE.x,z:BZ};
+    if(heath) {
+      const line=this.lay.line;
+      for(let i=3;i<line.length;i+=9) {
+        const a=line[i-1], b=line[i];
+        const angle=Math.atan2(b.x-a.x,b.z-a.z);
+        const d=(i%2?1:-1)*(TRAIL_HW+1.1);
+        const x=b.x+d*Math.cos(angle),z=b.z-d*Math.sin(angle);
+        if(this.isWater(x,z) || Math.abs(z-BZ)<BRIDGE.hl) continue;
+        groundPlants.push({kind:'heath',id:'heath'+i,x,y:this.getHeight(x,z)-.04,z,ry:angle+Math.PI/2,s:1});
+      }
+    }
+    this.under=new InstanceField(groundPlants,k=>k==='heath'?heath:underTpl(k),{chunk:48,view:60});
+    this.under.build(G);
     this.buildTunnel(G);
     this.buildBoardwalk(G);
     this.buildObstacles(G);
@@ -934,7 +969,7 @@ export class TrailZone {
       spl[i * 4] = wF * kk; spl[i * 4 + 1] = wS * kk; spl[i * 4 + 2] = wD * kk; spl[i * 4 + 3] = wR * kk;
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
-    this.baseMat = lowGroundMaterial(); // 1.47.1: zemai kvalitātei — smalka zāle/zeme divos mērogos (agrāk viena izstiepta svītru tekstūra)
+    this.baseMat = woodlandGround(lowGroundMaterial()); // 1.47.1: zemai kvalitātei — smalka zāle/zeme divos mērogos (agrāk viena izstiepta svītru tekstūra)
     this.tiles = [];
     for (let tz = 0; tz < NZ / TILE; tz++) for (let tx = 0; tx < NX / TILE; tx++) {
       const lods = [1, 2, 4].map((st, li) => {
@@ -1285,7 +1320,7 @@ export class TrailZone {
       while (line[i + 1] && ((Math.abs(line[i].x - BRIDGE.x) < 5 && Math.abs(line[i].z - BZ) < BRIDGE.hl + 4) || (T && i >= T.i0 - 6 && i <= T.i1 + 6))) i++;
       const p = line[i], q = line[Math.min(line.length - 1, i + 1)], tx = q.x - p.x, tz = q.z - p.z, tl = Math.hypot(tx, tz) || 1;
       const nx = -tz / tl, nz = tx / tl, d = TRAIL_HW + 0.9, x = p.x - nx * d, z = p.z - nz * d, y = this.getHeight(x, z);
-      const S = SECTS[s], sg = makeSignBoard(`${S.icon} ${S.name}`, { h: 0.4, style: 'road' });
+      const S = SECTS[s], sg = makeSignBoard(S.name, { h: 0.4, style: 'road' });
       sg.obj.position.set(x, y + 1.55, z); sg.obj.rotation.y = Math.atan2(tx, tz) + Math.PI;
       G.add(sg.obj);
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.7, 6), wood()); post.position.set(x, y + 0.75, z); G.add(post);
@@ -1419,6 +1454,7 @@ export class TrailZone {
   }
 
   update(dt, game) {
+    this.updateClouds(dt,game.camera.position);
     const t = performance.now() / 1000;
     if (this.waterMat) { const nm = this.waterMat.normalMap; nm.offset.x += dt * 0.006; nm.offset.y += dt * 0.0045; }
     if (this.foam) this.foam.material.opacity = 0.55 + 0.3 * Math.sin(t * 0.9);
@@ -1503,6 +1539,7 @@ export class TrailZone {
     for (const k in tplCache) tplCache[k].traverse((o) => { if (o.geometry) keep.push(o.geometry); });
     for (const kind of Object.keys(A.TREE_TYPES)) keep.push(A.treeGeometry(kind));
     if (this.life) keep.push(...this.life.keep());
+    this.impostorRT?.dispose();
     disposeTree(this.group, keep);
   }
 }

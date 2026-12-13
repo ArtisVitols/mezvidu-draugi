@@ -1,8 +1,8 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as T from 'three';
-import { VERSION } from './version.js?v=2.6.0';
-import { mulberry32 } from './noise.js?v=2.6.0';
-import { windTime } from './util.js?v=2.6.0';
+import { VERSION } from './version.js?v=2.7.0';
+import { mulberry32 } from './noise.js?v=2.7.0';
+import { windTime } from './util.js?v=2.7.0';
 
 export const gardenSun=new T.Vector3(.39,.49,.78).normalize();
 const url = file => 'assets/garden/' + file + '?v=' + VERSION;
@@ -373,8 +373,30 @@ export function gardenLife(w) {
   w.group.add(swarm);
   w.updateLife = (p,dt)=>{
     focus.set(p.x,w.getHeight(p.x,p.z),p.z);
-    swarm.visible = Math.max(Math.abs(p.x),Math.abs(p.z))<91 && !w.yardBuildings.some(b=>b.inside);
+    swarm.visible = w.mode!=='farm' || Math.max(Math.abs(p.x),Math.abs(p.z))<91 && !w.yardBuildings.some(b=>b.inside);
     geo.setDrawRange(0,3*Math.floor(vertices.length/9*(w.detailScale || 1)));
     for(const rotor of w.rotors || []) rotor.rotation.x += dt*.36;
   };
+}
+
+// Break up repeated ground tiles without changing road, cliff or water colours.
+export function woodlandGround(source) {
+  const mat=source.clone(), moss=texture('moss.webp');
+  mat.customProgramCacheKey=()=> 'woodland-'+source.customProgramCacheKey();
+  mat.onBeforeCompile=(sh,r)=>{
+    source.onBeforeCompile(sh,r);
+    sh.uniforms.lichen={value:moss};
+    sh.vertexShader='varying vec2 forestXZ;\n'+sh.vertexShader.replace('#include <project_vertex>',
+      'forestXZ=(modelMatrix*vec4(transformed,1.)).xz;\n#include <project_vertex>');
+    sh.fragmentShader='varying vec2 forestXZ; uniform sampler2D lichen;\n'+sh.fragmentShader.replace('#include <alphatest_fragment>',`
+      #include <alphatest_fragment>
+      vec3 mossDetail=texture2D(lichen,forestXZ*.215).rgb;
+      float shade=texture2D(lichen,forestXZ*.029).g;
+      float green=smoothstep(.0,.08,diffuseColor.g-diffuseColor.b);
+      vec3 understory=mix(diffuseColor.rgb,mossDetail*vec3(.76,.83,.62),.26);
+      understory*=mix(vec3(.64,.73,.68),vec3(1.34,1.10,.88),smoothstep(.10,.43,shade));
+      diffuseColor.rgb=mix(diffuseColor.rgb,understory,green);
+    `);
+  };
+  return mat;
 }

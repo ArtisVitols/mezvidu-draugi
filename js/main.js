@@ -1,14 +1,13 @@
 import * as THREE from 'three';
-import { catalogueReady } from './assets.js?v=2.6.0';
-import { ANIMALS, FUR_COLORS, SHIRT_COLORS } from './data.js?v=2.6.0';
-import { loadSave, writeSave, lastProfileName, listProfiles, hasSave, carryOver, listGames, rememberGame, lastGameId, newGameId, FIRST_GAME } from './save.js?v=2.6.0';
-import { buildAnimal } from './characters.js?v=2.6.0';
-import { Net, randomCode } from './net.js?v=2.6.0';
-import { Game } from './game.js?v=2.6.0';
-import { $, initAudio, toast } from './ui.js?v=2.6.0';
-import { VERSION, BUILD_DATE } from './version.js?v=2.6.0';
+import { catalogueReady } from './assets.js?v=2.7.0';
+import { ANIMALS, FUR_COLORS, SHIRT_COLORS } from './data.js?v=2.7.0';
+import { loadSave, writeSave, lastProfileName, listProfiles, hasSave, carryOver, listGames, rememberGame, lastGameId, newGameId, FIRST_GAME } from './save.js?v=2.7.0';
+import { buildAnimal } from './characters.js?v=2.7.0';
+import { Net, randomCode } from './net.js?v=2.7.0';
+import { Game } from './game.js?v=2.7.0';
+import { $, initAudio, toast } from './ui.js?v=2.7.0';
+import { VERSION, BUILD_DATE } from './version.js?v=2.7.0';
 
-const EMOJI = { lacis: '🐻', lapsa: '🦊', zakis: '🐰', kakis: '🐱', cuka: '🐷', suns: '🐶', varde: '🐸', pile: '🦆' };
 let save = null;
 let isNew = false;
 
@@ -21,6 +20,8 @@ const urlCode = (params.get('istaba') || '').toUpperCase().slice(0, 5);
 
 function show(id) {
   for (const s of ['scr-name', 'scr-char', 'scr-room']) $(s).classList.toggle('hidden', s !== id);
+  $('menu').dataset.step = id.slice(4);
+  $(id).scrollTop = 0;
   if (id === 'scr-char') startPreview(); else stopPreview();
 }
 
@@ -45,15 +46,25 @@ if (profs.length) {
   const box = $('profiles');
   profs.slice(0, 6).forEach((n) => {
     const b = document.createElement('button');
-    b.textContent = '👤 ' + n;
-    b.onclick = () => { $('in-name').value = n; };
+    b.textContent = n;
+    b.onclick = () => { $('in-name').value = n; clearNameError(); };
     box.append(b);
   });
 }
+function clearNameError() {
+  $('name-error').textContent = '';
+  $('in-name').removeAttribute('aria-invalid');
+}
+$('in-name').addEventListener('input',clearNameError);
 $('btn-name-ok').onclick = () => {
   initAudio();
   const name = $('in-name').value.trim().replace(/\s+/g, ' ');
-  if (name.length < 2) { $('in-name').focus(); $('in-name').placeholder = 'Vismaz 2 burti!'; $('in-name').value = ''; return; }
+  if (name.length < 2) {
+    $('name-error').textContent='Ievadi vismaz 2 rakstzīmes.';
+    $('in-name').setAttribute('aria-invalid','true');
+    $('in-name').focus();
+    return;
+  }
   // ielādējam pēdējās spēlētās spēles saglabājumu (ja šim vārdam tāds ir), citādi pirmās spēles
   const lg = lastGameId();
   ({ save, isNew } = loadSave(name, lg && hasSave(name, lg) ? lg : ''));
@@ -69,7 +80,8 @@ function buildCharScreen() {
   grid.innerHTML = '';
   ANIMALS.forEach((a) => {
     const b = document.createElement('button');
-    b.innerHTML = `<span class="e">${EMOJI[a.id]}</span>${a.name}`;
+    b.innerHTML = `<span class="e"><img width="26" height="26" alt="" src="assets/ui/${a.id}.svg"></span>${a.name}`;
+    b.setAttribute('aria-pressed',String(save.animal === a.id));
     b.className = save.animal === a.id ? 'sel' : '';
     b.onclick = () => {
       if (save.animal !== a.id) save.fur = a.fur;
@@ -82,8 +94,13 @@ function buildCharScreen() {
   const sw = (boxId, colors, key) => {
     const box = $(boxId);
     box.innerHTML = '';
-    colors.forEach((c) => {
+    colors.forEach((c,i) => {
       const b = document.createElement('button');
+      const names = key==='fur'
+        ? ['Brūna','Oranža','Gaiši pelēka','Pelēka','Rozā','Smilšu','Zaļa','Krēmkrāsa','Tumši pelēka','Violeta']
+        : ['Sarkana','Zila','Zaļa','Dzeltena','Violeta','Oranža','Balta','Melna'];
+      b.setAttribute('aria-label',(key==='fur'?'Kažoks, ':'Krekls, ')+names[i]);
+      b.setAttribute('aria-pressed',String(save[key] === c));
       b.style.background = c;
       b.className = save[key] === c ? 'sel' : '';
       b.onclick = () => { save[key] = c; buildCharScreen(); refreshPreview(); };
@@ -98,8 +115,8 @@ $('btn-char-ok').onclick = () => {
   writeSave(save);
   $('hello-name').textContent = save.name;
   $('save-info').textContent = isNew
-    ? 'Jauns spēlētājs! Tev ir 20🪙 un 3 burkānu sēklas.'
-    : `Tavs progress ielādēts: 🪙 ${save.coins} · ⭐ ${save.stars.length}/15`;
+    ? 'Jauns spēlētājs! Tev ir 20 monētas un 3 burkānu sēklas.'
+    : `Tavs progress ielādēts: Monētas ${save.coins} · ★ ${save.stars.length}/15`;
   if (urlCode) $('in-code').value = urlCode;
   buildGamePick();
   show('scr-room');
@@ -127,15 +144,15 @@ function buildGamePick() {
 function gamePickChanged() {
   const v = $('sel-game').value, nw = v === '__new';
   $('new-game').classList.toggle('hidden', !nw);
-  $('btn-host').textContent = nw ? '🆕 Sākt jaunu spēli visiem' : '🏠 Izveidot istabu';
+  $('btn-host').textContent = nw ? 'Sākt jaunu spēli visiem' : 'Izveidot istabu';
   if (nw) {
     if (!$('in-gname').value) $('in-gname').placeholder = `Spēle ${new Date().toLocaleDateString('lv-LV')}`;
     return;
   }
-  if (v === (save.gid || '') && !isNew) { $('save-info').textContent = `Tavs progress ielādēts: 🪙 ${save.coins} · ⭐ ${save.stars.length}/15`; return; }
+  if (v === (save.gid || '') && !isNew) { $('save-info').textContent = `Tavs progress ielādēts: Monētas ${save.coins} · ★ ${save.stars.length}/15`; return; }
   if (hasSave(save.name, v)) {
     const s = loadSave(save.name, v).save;
-    $('save-info').textContent = `Šajā spēlē tev ir: 🪙 ${s.coins} · ⭐ ${s.stars.length}/15`;
+    $('save-info').textContent = `Šajā spēlē tev ir: Monētas ${s.coins} · ★ ${s.stars.length}/15`;
   } else $('save-info').textContent = 'Šajā spēlē tu sāksi no sākuma.';
 }
 // saimnieka izvēlētā spēle
@@ -192,12 +209,20 @@ function startPreview() {
   scene.add(new THREE.HemisphereLight('#ffffff', '#88aa66', 1.8));
   const d = new THREE.DirectionalLight('#ffffff', 1.4); d.position.set(2, 4, 3); scene.add(d);
   const cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 50);
-  cam.position.set(0, 1.1, 3.6); cam.lookAt(0, 0.85, 0);
+  cam.position.set(0, 1.1, 4.12); cam.lookAt(0, 0.85, 0);
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1;
-  pv = { r, scene, cam, av: null, t: 0, run: true };
+  const observer = new ResizeObserver(()=>{
+    const {clientWidth:w,clientHeight:h}=canvas;
+    if(!w||!h) return;
+    r.setSize(w,h,false);
+    cam.aspect=w/h;
+    cam.updateProjectionMatrix();
+  });
+  observer.observe(canvas);
+  pv = { r, scene, cam, observer, av: null, t: 0, run: true };
   refreshPreview();
   const loop = () => {
-    if (!pv || !pv.run) return;
+    if (!pv || pv.r !== r || !pv.run) return;
     requestAnimationFrame(loop);
     pv.t += 0.016;
     if (pv.av) {
@@ -217,6 +242,7 @@ function refreshPreview() {
 function stopPreview() {
   if (!pv) return;
   pv.run = false;
+  pv.observer.disconnect();
   pv.r.dispose();
   pv = null;
 }

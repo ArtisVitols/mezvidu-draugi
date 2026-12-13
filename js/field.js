@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import * as A from './assets.js?v=2.6.0';
+import * as A from './assets.js?v=2.7.0';
 const TAU = Math.PI*2;
 const tplCache = {}, geoCache = {};
 function kitTpl(key,fn) { return tplCache[key] ||= fn(); }

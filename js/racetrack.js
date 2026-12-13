@@ -1,13 +1,14 @@
+import { landmark } from './assets.js?v=2.7.0';
 // Sacīkšu trases apkārtne: barjeras gar trasi (riepas, koka žogs, siena ķīpas), lai ar kartu nevar aizbraukt no trases,
 // starta laukums (kartu vieta), grants stāvlaukums ar zīmi „P” un goda pjedestāls 1.–3. vietai.
 // Viss trases sākuma rāmī: o — trases punkts 30 (pie kartu vietas), t — trases virziens, n — uz kartu vietas pusi.
 // Lokālās koordinātes: l — attālums no trases vidus uz n pusi, a — gar trasi (t virzienā).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32 } from './noise.js?v=2.6.0';
-import { mat, canvasTexture, makeTextSprite, smoothstep } from './util.js?v=2.6.0';
-import { InstanceField } from './instancing.js?v=2.6.0';
-import { parkingSvg } from './icons.js?v=2.6.0';
+import { mulberry32 } from './noise.js?v=2.7.0';
+import { mat, canvasTexture, makeTextSprite, smoothstep } from './util.js?v=2.7.0';
+import { InstanceField } from './instancing.js?v=2.7.0';
+import { parkingSvg } from './icons.js?v=2.7.0';
 
 export const BARRIER_OFF = 8.4;      // barjeru līnija no trases vidus (trase 12 m plata)
 export const KART_LIM = 7.6;         // tālāk par šo karta vidus netiek (no trases vidus)
@@ -280,6 +281,17 @@ export function buildRaceYard(W, parent) {
   g.rotation.y = F.rotY; // lokālā X = l, Z = −a
   parent.add(g);
   const at = (l, a) => new THREE.Vector3(l, 0, -a);
+  const stand = landmark('stands');
+  if (stand) {
+    // Bleachers face the straight, on the side opposite the kart entrance.
+    stand.position.set(-11,0,0);
+    stand.rotation.y = Math.PI/2;
+    g.add(stand);
+    for(let l=-11;l>=-15;l-=2) for(let a=-6;a<=6;a+=2) {
+      const p=F.toW(l,a);
+      W.addCollider(p.x,p.z,1.15);
+    }
+  }
   // grants laukums
   const gt = gravel();
   const gm = new THREE.MeshStandardMaterial({ map: gt, roughness: 1 });

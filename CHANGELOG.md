@@ -1,5 +1,11 @@
 # Izmaiņu žurnāls
 
+## 2.7.0 — 2026-12-13
+- Jauns sākuma ekrāns, tēlu izvēle, istabu izvēlne, spēles pogas un inventāra noformējums. Telefonā var spēlēt gan stāvus, gan guļus.
+- Mežvidu tirgū ir jaunas nojumes, preču plaukti un laternas. Ciema namiem pievienotas verandas, slēģi un puķu kastes.
+- Sacīkšu trasei ir jauni starta vārti un skatītāju tribīnes.
+- Piedzīvojumu takā pie tilta ir jauni koka vārti. Uzlaboti koki, zemsedze, mākoņi un apgaismojums.
+
 ## 2.6.0 — 2026-12-12
 - Ziemas zemē pārbūvēts slēpotāju namiņš, abas pacēlāja stacijas, krēsli, slēpju statīvs un sniega motocikls.
 - Egļu zarus klāj sniegs. Starp kokiem redzami apsniguši akmeņi un mežrozīšu krūmi, bet tālumā paceļas kalnu grēdas.

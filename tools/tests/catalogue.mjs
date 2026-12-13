@@ -10,10 +10,11 @@ try {
     await route.fulfill({contentType:'text/html',body:html.replace(/<script type="module".*?<\/script>/g,'')});
   });
   await page.route('**/village.json.gz*',route=>route.abort());
+  await page.route('**/landscape.json.gz*',route=>route.abort());
   await page.goto(url);
   const result = await page.evaluate(async () => {
     const THREE = await import('three');
-    const kit = await import('./js/assets.js?v=2.6.0');
+    const kit = await import('./js/assets.js?v=2.7.0');
     await kit.catalogueReady;
     const expected = await (await fetch('./tools/coverage.json')).json();
     const seen = new Set(), missing=[];
@@ -29,7 +30,7 @@ try {
       await new Promise(resolve=>setTimeout(resolve,50));
     }
     const field = await import('./js/field.js');
-    await import('./js/game.js?v=2.6.0');
+    await import('./js/game.js?v=2.7.0');
     const catalogue = [...kit.catalogue(),...field.fieldCatalogue()];
     for(const [index,e] of catalogue.entries()){
       active=[];

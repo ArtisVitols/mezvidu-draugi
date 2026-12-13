@@ -1,15 +1,16 @@
-import { village, gardenGround, blades, summerClouds, gardenLife } from './summer.js?v=2.6.0';
-import { plantBorders } from './bloom.js?v=2.6.0';
+import { landmark } from './assets.js?v=2.7.0';
+import { village, gardenGround, woodlandGround, blades, summerClouds, gardenLife } from './summer.js?v=2.7.0';
+import { plantBorders } from './bloom.js?v=2.7.0';
 import * as THREE from 'three';
-import { makeNoise2D, mulberry32 } from './noise.js?v=2.6.0';
-import { MUSHROOMS } from './data.js?v=2.6.0';
+import { makeNoise2D, mulberry32 } from './noise.js?v=2.7.0';
+import { MUSHROOMS } from './data.js?v=2.7.0';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mat, smoothstep, lerp, makeTextSprite, makeSignBoard, signWood, canvasTexture, natureMaterial, leafTexture, spruceTexture, pineTexture, grassTexture, noiseTexture, windTime } from './util.js?v=2.6.0';
-import { optimizeRig, flattenStatic } from './characters.js?v=2.6.0';
-import { ZONE_HALF, ZONES, DIRS, GROUND_Y, sqDist, clampSquare, buildBorderPosts, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, ROAD_HW, FOREST, neighbour, openSides, buildTerrainFence } from './zones.js?v=2.6.0';
-import { buildGardenHouse, buildGreenhouse, buildGateArch, buildFingerpost, buildRoadSign, HOUSE } from './farmyard.js?v=2.6.0';
-import { findPlaces, placeHeight, inPlace, buildPlaces, updatePlaces, placeBerries } from './places.js?v=2.6.0';
-import { raceFrame, yardWeight, inRaceYard, inLot, buildBarriers, buildStartPad, buildRaceYard, ROAD_END } from './racetrack.js?v=2.6.0';
+import { mat, smoothstep, lerp, makeTextSprite, makeSignBoard, signWood, canvasTexture, natureMaterial, leafTexture, spruceTexture, pineTexture, noiseTexture, windTime } from './util.js?v=2.7.0';
+import { optimizeRig, flattenStatic } from './characters.js?v=2.7.0';
+import { ZONE_HALF, ZONES, DIRS, GROUND_Y, sqDist, clampSquare, buildBorderPosts, smoothRoad, ringRoad, RoadIndex, buildRoadMesh, ROAD_HW, FOREST, neighbour, openSides, buildTerrainFence } from './zones.js?v=2.7.0';
+import { buildGardenHouse, buildGreenhouse, buildGateArch, buildFingerpost, buildRoadSign, HOUSE } from './farmyard.js?v=2.7.0';
+import { findPlaces, placeHeight, inPlace, buildPlaces, updatePlaces, placeBerries } from './places.js?v=2.7.0';
+import { raceFrame, yardWeight, inRaceYard, inLot, buildBarriers, buildStartPad, buildRaceYard, ROAD_END } from './racetrack.js?v=2.7.0';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
@@ -197,8 +198,297 @@ function terrainLods(geo, TS) {
   return lods;
 }
 
-export class World {
+export class Woodland {
+  plantTrees(lists) {
+    // ---- ģeometrija no caurspīdīgām lapu/skuju kartiņām ----
+    const gr = mulberry32(this.seed + 777);
+    const V = new THREE.Vector3(), N = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+    // kartiņu krātuve: pozīcijas, normāles (apaļas no vainaga centra), uv, krāsas (ēnojums iekšpusē)
+    const foliage = () => ({ pos: [], nor: [], uv: [], col: [], idx: [] });
+    const addCard = (F, w, h, matrix, center, radii, uvx = 0) => {
+      const base = F.pos.length / 3;
+      const corners = [[-w / 2, 0, 0, 0], [w / 2, 0, 1, 0], [w / 2, h, 1, 1], [-w / 2, h, 0, 1]];
+      for (const [x, y, u, v] of corners) {
+        V.set(x, y - (uvx ? h / 2 : 0), 0).applyMatrix4(matrix);
+        F.pos.push(V.x, V.y, V.z);
+        N.set((V.x - center.x) / radii.x, (V.y - center.y) / radii.y, (V.z - center.z) / radii.z);
+        const d = Math.min(1, N.length());
+        N.normalize(); N.y += 0.35; N.normalize();
+        F.nor.push(N.x, N.y, N.z);
+        F.uv.push(u, v);
+        const ao = 0.42 + 0.58 * Math.pow(d, 1.3) * (0.75 + 0.25 * clamp01((V.y - center.y + radii.y) / (2 * radii.y)));
+        F.col.push(ao, ao, ao);
+      }
+      F.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    const toGeo = (F) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(F.pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(F.nor, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(F.uv, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(F.col, 3));
+      g.setIndex(F.idx);
+      return g;
+    };
+    // lapu mākonis elipsoīdā
+    const leafCloud = (count, center, radii, size) => {
+      const F = foliage();
+      for (let i = 0; i < count; i++) {
+        let x, y, z;
+        do { x = gr() * 2 - 1; y = gr() * 2 - 1; z = gr() * 2 - 1; } while (x * x + y * y + z * z > 1);
+        const k = 0.55 + 0.45 * Math.sqrt(x * x + y * y + z * z);
+        V.set(center.x + x * radii.x * k, center.y + y * radii.y * k, center.z + z * radii.z * k);
+        E.set((gr() - 0.5) * 1.6, Math.atan2(x, z) + (gr() - 0.5) * 1.2, (gr() - 0.5) * 1.6);
+        Q.setFromEuler(E);
+        const s = size * (0.75 + gr() * 0.5);
+        M.compose(V, Q, new THREE.Vector3(1, 1, 1));
+        addCard(F, s, s, M, center, radii, 1);
+      }
+      return toGeo(F);
+    };
+    // stumbrs ar zariem
+    const cyl = (r0, r1, len, seg = 7) => { const g = new THREE.CylinderGeometry(r1, r0, len, seg, 2); g.translate(0, len / 2, 0); return g; };
+    const branch = (from, to, r0, r1) => {
+      const dir = new THREE.Vector3().subVectors(to, from), len = dir.length();
+      const g = cyl(r0, r1, len, 5);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
+      g.translate(from.x, from.y, from.z);
+      return g;
+    };
+    const trunkWith = (h, r0, r1, branches) => {
+      const parts = [cyl(r0, r1, h, 9), ...branches];
+      // nedaudz nelīdzens stumbrs
+      const g = mergeGeometries(parts.map((p) => p.index ? p.toNonIndexed() : p));
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i);
+        p.setX(i, p.getX(i) + Math.sin(y * 1.3) * 0.04);
+        p.setZ(i, p.getZ(i) + Math.cos(y * 1.1) * 0.03);
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+    const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+
+    // EGLE: skuju zaru virpuļi, nokareni uz leju, kas īsāki uz augšu
+    const spruceF = foliage();
+    {
+      const center = v3(0, 3.6, 0), radii = v3(2.2, 3.8, 2.2);
+      const whorls = 12;
+      for (let i = 0; i < whorls; i++) {
+        const t = i / (whorls - 1);
+        const y = 0.9 + t * 6.0;
+        const L = 0.35 + 2.0 * Math.pow(1 - t, 0.95);
+        const n = t > 0.8 ? 4 : 6;
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2 + i * 0.9 + gr() * 0.4;
+          const droop = 0.35 + 0.35 * (1 - t) + gr() * 0.15;
+          for (const roll of [0.45, -0.45]) {
+            // kartiņa guļ horizontāli (x = garums uz āru), tad noliecas un pagriežas
+            M.identity();
+            const m1 = new THREE.Matrix4().makeRotationX(-Math.PI / 2 + roll);
+            const m0 = new THREE.Matrix4().makeTranslation(L / 2, 0, 0);
+            const m2 = new THREE.Matrix4().makeRotationZ(-droop);
+            const m3 = new THREE.Matrix4().makeRotationY(a);
+            const m4 = new THREE.Matrix4().makeTranslation(0, y, 0);
+            M.multiply(m4).multiply(m3).multiply(m2).multiply(m0).multiply(m1);
+            addCard(spruceF, L, L * 0.55, M, center, radii, 1);
+          }
+        }
+      }
+      // galotne
+      for (let k = 0; k < 3; k++) {
+        M.makeRotationY(k * Math.PI / 3).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)).setPosition(0, 7.1, 0);
+        addCard(spruceF, 1.5, 0.8, M, center, radii, 1);
+      }
+    }
+    const spruceG = toGeo(spruceF);
+
+    // PRIEDE: augsts kails stumbrs, skuju pušķi galotnē
+    const pineBranches = [], pineParts = [];
+    const pineClumps = [[0, 7.4, 0, 1.5], [1.1, 6.6, 0.4, 1.2], [-1.0, 6.3, -0.5, 1.2], [0.3, 5.7, -1.1, 1.1], [-0.4, 6.9, 0.9, 1.0]];
+    for (const [x, y, z, s] of pineClumps) {
+      if (x || z) pineBranches.push(branch(v3(0, y - 0.9, 0), v3(x * 0.9, y, z * 0.9), 0.07, 0.03));
+      pineParts.push(leafCloud(7, v3(x, y, z), v3(s * 0.9, s * 0.45, s * 0.9), s * 1.25));
+    }
+    const pineG = mergeGeometries(pineParts);
+    {
+      // pārrēķina normāles no kopējā vainaga centra, lai viss vainags ēnojas vienoti
+      const p = pineG.attributes.position, nn = pineG.attributes.normal;
+      for (let i = 0; i < p.count; i++) {
+        N.set(p.getX(i) / 1.8, (p.getY(i) - 6.6) / 1.0, p.getZ(i) / 1.8).normalize(); N.y += 0.35; N.normalize();
+        nn.setXYZ(i, N.x, N.y, N.z);
+      }
+    }
+    // BĒRZS: slaids balts stumbrs, nokarena gaiša lapotne
+    const birchBranches = [
+      branch(v3(0, 3.0, 0), v3(0.9, 4.6, 0.3), 0.06, 0.025), branch(v3(0, 3.6, 0), v3(-0.8, 5.0, -0.4), 0.05, 0.02),
+      branch(v3(0, 4.2, 0), v3(0.2, 5.6, -0.9), 0.05, 0.02),
+    ];
+    const birchG = leafCloud(30, v3(0, 4.9, 0), v3(1.5, 2.1, 1.5), 1.35);
+    // OZOLS: resns stumbrs, plats kupls vainags
+    const oakBranches = [
+      branch(v3(0, 2.4, 0), v3(1.8, 3.8, 0.5), 0.2, 0.08), branch(v3(0, 2.6, 0), v3(-1.6, 3.9, -0.7), 0.18, 0.07),
+      branch(v3(0, 2.8, 0), v3(0.3, 4.4, -1.6), 0.16, 0.06), branch(v3(0, 3.0, 0), v3(-0.3, 4.8, 1.4), 0.15, 0.06),
+    ];
+    const oakG = leafCloud(40, v3(0, 4.5, 0), v3(2.7, 1.9, 2.7), 1.9);
+    const bushG = leafCloud(12, v3(0, 0.55, 0), v3(0.95, 0.55, 0.95), 0.9);
+
+    const bark = canvasTexture(64, 256, (g, w, h) => {
+      g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 500; i++) { const l = 90 + Math.random() * 150; g.fillStyle = `rgb(${l},${l},${l})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 5 + Math.random() * 20); }
+      for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(30,30,30,0.5)'; g.fillRect(Math.random() * w, Math.random() * h, 1, 10 + Math.random() * 30); }
+    });
+    bark.wrapS = bark.wrapT = THREE.RepeatWrapping;
+    const birchBark = canvasTexture(64, 256, (g, w, h) => {
+      g.fillStyle = '#e6e3d8'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 400; i++) { const l = 200 + Math.random() * 55; g.fillStyle = `rgb(${l},${l},${l - 8})`; g.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 10, 1); }
+      for (let i = 0; i < 55; i++) { g.fillStyle = `rgba(25,22,20,${0.6 + Math.random() * 0.35})`; g.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 20, 1 + Math.random() * 3); }
+      const grd = g.createLinearGradient(0, h * 0.75, 0, h); grd.addColorStop(0, 'rgba(40,35,30,0)'); grd.addColorStop(1, 'rgba(40,35,30,0.85)');
+      g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    });
+    const barkM = (color, map) => { const m = new THREE.MeshStandardMaterial({ color, map, roughness: 1 }); return natureMaterial(m, { wind: 0.002 }); };
+    bark.repeat.set(2, 2);
+    const foliageM = (tex, { wind = 0.012, ...opts } = {}) => natureMaterial(new THREE.MeshStandardMaterial({
+      map: tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85, ...opts,
+    }), { wind, flutter: 0.025, keepNormals: true, translucent: 0.12 });
+    const spruceTex = spruceTexture(), pineTex = pineTexture();
+    const types = [
+      ['egle', trunkWith(6.6, 0.28, 0.06, []), barkM('#6a5442', bark), spruceG, foliageM(spruceTex, { color: '#c8d8c0', wind: 0.008 })],
+      ['priede', trunkWith(7.2, 0.26, 0.1, pineBranches), barkM('#b07a52', bark), pineG, foliageM(pineTex, { color: '#d0dcc0' })],
+      ['berzs', trunkWith(6.0, 0.18, 0.05, birchBranches), barkM('#ffffff', birchBark), birchG, foliageM(leafTexture('berzs'), { wind: 0.016 })],
+      ['ozols', trunkWith(3.4, 0.5, 0.3, oakBranches), barkM('#7a6656', bark), oakG, foliageM(leafTexture('ozols'))],
+    ];
+    this.treeTypes = types; // sētas laukos koki ar tiem pašiem modeļiem (nocērtami)
+    const dummy = new THREE.Object3D();
+    const tc = new THREE.Color();
+    const place = (d, y0 = 0) => {
+      dummy.position.set(d.x, d.y - 0.15 + y0, d.z);
+      dummy.rotation.set(d.tilt || 0, d.ry, (d.tilt || 0) * 0.7);
+      dummy.scale.set(d.s, d.s * (0.92 + ((d.ry * 7.3) % 1) * 0.16), d.s);
+    };
+    const tint = (d) => { const v = (d.ry * 13.7) % 1; return tc.setRGB(0.88 + v * 0.18, 0.9 + v * 0.14, 0.86 + ((d.ry * 3.1) % 1) * 0.16); };
+    const im = (geo, material, list, shadow) => {
+      const m = new THREE.InstancedMesh(geo, material, list.length);
+      list.forEach((d, i) => { place(d); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, tint(d)); });
+      m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere();
+      this.group.add(m);
+      return m;
+    };
+    // tālajiem kokiem: iepriekš uzzīmēti attēli (impostori) — 4 trijstūri uz koku
+    const atlas = this.renderer ? this.makeImpostorAtlas(types) : null;
+    const quad = (() => {
+      const parts = [0, Math.PI / 2].map((a) => { const q = new THREE.PlaneGeometry(1, 1); q.translate(0, 0.5, 0); q.rotateY(a); return q; });
+      const g = mergeGeometries(parts);
+      const p = g.attributes.position, nn = g.attributes.normal;
+      for (let i = 0; i < p.count; i++) { N.set(p.getX(i) * 1.4, 0.55 + p.getY(i) * 0.3, p.getZ(i) * 1.4).normalize(); nn.setXYZ(i, N.x, N.y, N.z); }
+      return g;
+    })();
+    let impM = null;
+    if (atlas) {
+      impM = new THREE.MeshStandardMaterial({ map: atlas.tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 });
+      impM.onBeforeCompile = (sh) => {
+        sh.vertexShader = 'attribute float aSpecies;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.x = (vMapUv.x + aSpecies) * 0.25;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/normal\s*\*=\s*faceDirection;/g, ''));
+      };
+      impM.customProgramCacheKey = () => 'impostor';
+    }
+    // grupējam pa apgabaliem: tuvumā pilni koki, tālumā impostori
+    this.lodChunks = this.lodChunks || new Map();
+    const chunkOf = (d) => {
+      const kx = Math.floor(d.x / LOD_CH), kz = Math.floor(d.z / LOD_CH), key = kx + ',' + kz;
+      if (!this.lodChunks.has(key)) this.lodChunks.set(key, { cx: (kx + 0.5) * LOD_CH, cz: (kz + 0.5) * LOD_CH, hi: [], lo: [] });
+      return this.lodChunks.get(key);
+    };
+    const buckets = new Map();
+    const kinds = ['egle', 'priede', 'berzs', 'ozols'];
+    for (const k of [...kinds, 'bush']) for (const d of lists[k]) {
+      const ch = chunkOf(d);
+      if (!buckets.has(ch)) buckets.set(ch, { egle: [], priede: [], berzs: [], ozols: [], bush: [] });
+      buckets.get(ch)[k].push(d);
+    }
+    const bushM = foliageM(leafTexture('bush'), { wind: 0.03 });
+    this.bushParts = [bushG, bushM];
+    for (const [ch, b] of buckets) {
+      for (const [k, tg, tm, cg, cm] of types) {
+        if (!b[k].length) continue;
+        ch.hi.push(im(tg, tm, b[k], true), im(cg, cm, b[k], true));
+      }
+      if (b.bush.length) ch.hi.push(im(bushG, bushM, b.bush, false));
+      if (atlas) {
+        const all = [];
+        kinds.forEach((k, si) => b[k].forEach((d) => all.push([d, si])));
+        if (!all.length) continue;
+        const g = quad.clone();
+        const sp = new Float32Array(all.length);
+        const m = new THREE.InstancedMesh(g, impM, all.length);
+        all.forEach(([d, si], i) => {
+          const A = atlas.dims[si];
+          place(d, A.y0 * d.s);
+          dummy.scale.set(A.w * d.s, A.h * dummy.scale.y, A.w * d.s);
+          dummy.rotation.x = 0; dummy.rotation.z = 0;
+          dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, tint(d));
+          sp[i] = si;
+        });
+        g.setAttribute('aSpecies', new THREE.InstancedBufferAttribute(sp, 1));
+        m.computeBoundingSphere();
+        m.receiveShadow = true;
+        m.visible = false;
+        this.group.add(m);
+        ch.lo.push(m);
+      }
+    }
+  }
+
+  // Uzzīmē katru koka veidu no sāniem tekstūrā (4 kolonnas), ko izmanto tālajiem kokiem
+  makeImpostorAtlas(types) {
+    const r = this.renderer, CW = 256, CHh = 512;
+    const rt = new THREE.WebGLRenderTarget(CW * 4, CHh, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+    this.impostorRT = rt;
+    const scene = new THREE.Scene();
+    const prevTarget = r.getRenderTarget(), prevColor = new THREE.Color(), prevAlpha = r.getClearAlpha(), prevAuto = r.autoClear;
+    r.getClearColor(prevColor);
+    r.setClearColor('#3d5a2c', 0);
+    r.setRenderTarget(rt); r.clear();
+    r.autoClear = false;
+    const dims = [];
+    types.forEach(([, tg, tm, cg, cm], i) => {
+      scene.clear();
+      const trunk = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ map: tm.map, color: tm.color.clone().multiplyScalar(0.75) }));
+      const fol = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ map: cm.map, color: cm.color, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide }));
+      scene.add(trunk, fol);
+      const bb = new THREE.Box3().setFromObject(scene);
+      const w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z, (bb.max.y - bb.min.y) / 2) * 1.04;
+      const cam = new THREE.OrthographicCamera(-w / 2, w / 2, bb.min.y + w * 2, bb.min.y, 0.1, 100);
+      cam.position.set(0, 0, 30); cam.lookAt(0, 0, 0);
+      cam.top = bb.min.y + w * 2; cam.bottom = bb.min.y; cam.updateProjectionMatrix();
+      rt.viewport.set(i * CW, 0, CW, CHh); rt.scissor.set(i * CW, 0, CW, CHh); rt.scissorTest = true;
+      r.setRenderTarget(rt);
+      r.render(scene, cam);
+      dims.push({ w, h: w * 2, y0: bb.min.y });
+      trunk.material.dispose(); fol.material.dispose();
+    });
+    rt.scissorTest = false; rt.viewport.set(0, 0, CW * 4, CHh);
+    r.setRenderTarget(prevTarget);
+    r.setClearColor(prevColor, prevAlpha);
+    r.autoClear = prevAuto;
+    return { tex: rt.texture, dims };
+  }
+
+  updateTrees(x,z) {
+    if (this.lodChunks) for (const ch of this.lodChunks.values()) {
+      const d = Math.hypot(ch.cx - x, ch.cz - z);
+      const far = Math.min(400, (this.farCull || 450) + 40);
+      const near = d < (this.treeNear || 100) || !ch.lo.length;
+      for (const m of ch.hi) m.visible = near && d < far;
+      for (const m of ch.lo) m.visible = !near && d < far;
+    }
+  }
+}
+
+export class World extends Woodland {
   constructor(seed, zone = FOREST) {
+    super();
     this.zone = zone;
     this.mode = LAND_MODE[zone] || 'forest';
     this.isWorld = true;
@@ -496,10 +786,11 @@ export class World {
     if (M === 'forest') { this.buildVillage(); yield; buildPlaces(this); }
     if (M === 'farm') {
       this.buildFarmYard();
-      gardenLife(this);
+
       this.villageReady = village(this, rotPlot).catch(e => console.warn('Sētas papildu modeļi nav pieejami', e));
     }
     yield;
+    if (M !== 'race') gardenLife(this);
     this.buildTrees(); yield;
     this.buildRocksAndFlowers(); yield;
     this.buildClouds();
@@ -654,6 +945,7 @@ export class World {
     detail.anisotropy = 8;
     let material = new THREE.MeshStandardMaterial({ vertexColors: true, map: detail, roughness: 1, metalness: 0 });
     if (this.mode === 'farm') material = gardenGround(this, material);
+    if(this.mode!=='farm') material=woodlandGround(material);
     this.terrainBase = material;
     this.terrainTiles = [];
     for (let tz = 0; tz < TILES; tz++) for (let tx = 0; tx < TILES; tx++) {
@@ -902,6 +1194,14 @@ export class World {
       }),
     }));
     banner.position.y = 5.6;
+    const structure = landmark('raceTruss');
+    if (structure) {
+      gate.clear();
+      structure.scale.x = (W+1.2)/7.65;
+      gate.add(structure);
+      banner.position.y = 6.63;
+      banner.scale.x = .72;
+    }
     gate.add(banner);
     optimizeRig(gate);
     gate.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -1303,6 +1603,8 @@ export class World {
       win(-1.6, D / 2 + 0.02, 0); win(1.6, D / 2 + 0.02, 0);
       win(W / 2 + 0.02, 0, Math.PI / 2); win(-W / 2 - 0.02, 0, -Math.PI / 2);
       const y = this.getHeight(x, z);
+      const porch=landmark('porch');
+      if(porch) h.add(porch);
       optimizeRig(h);
       h.position.set(x, y - 0.15, z); h.rotation.y = r;
       g.add(h);
@@ -1402,279 +1704,7 @@ export class World {
     }
     this.treeCount = lists.egle.length + lists.priede.length + lists.berzs.length + lists.ozols.length;
 
-    // ---- ģeometrija no caurspīdīgām lapu/skuju kartiņām ----
-    const gr = mulberry32(this.seed + 777);
-    const V = new THREE.Vector3(), N = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-    // kartiņu krātuve: pozīcijas, normāles (apaļas no vainaga centra), uv, krāsas (ēnojums iekšpusē)
-    const foliage = () => ({ pos: [], nor: [], uv: [], col: [], idx: [] });
-    const addCard = (F, w, h, matrix, center, radii, uvx = 0) => {
-      const base = F.pos.length / 3;
-      const corners = [[-w / 2, 0, 0, 0], [w / 2, 0, 1, 0], [w / 2, h, 1, 1], [-w / 2, h, 0, 1]];
-      for (const [x, y, u, v] of corners) {
-        V.set(x, y - (uvx ? h / 2 : 0), 0).applyMatrix4(matrix);
-        F.pos.push(V.x, V.y, V.z);
-        N.set((V.x - center.x) / radii.x, (V.y - center.y) / radii.y, (V.z - center.z) / radii.z);
-        const d = Math.min(1, N.length());
-        N.normalize(); N.y += 0.35; N.normalize();
-        F.nor.push(N.x, N.y, N.z);
-        F.uv.push(u, v);
-        const ao = 0.42 + 0.58 * Math.pow(d, 1.3) * (0.75 + 0.25 * clamp01((V.y - center.y + radii.y) / (2 * radii.y)));
-        F.col.push(ao, ao, ao);
-      }
-      F.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    };
-    const toGeo = (F) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(F.pos, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(F.nor, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(F.uv, 2));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(F.col, 3));
-      g.setIndex(F.idx);
-      return g;
-    };
-    // lapu mākonis elipsoīdā
-    const leafCloud = (count, center, radii, size) => {
-      const F = foliage();
-      for (let i = 0; i < count; i++) {
-        let x, y, z;
-        do { x = gr() * 2 - 1; y = gr() * 2 - 1; z = gr() * 2 - 1; } while (x * x + y * y + z * z > 1);
-        const k = 0.55 + 0.45 * Math.sqrt(x * x + y * y + z * z);
-        V.set(center.x + x * radii.x * k, center.y + y * radii.y * k, center.z + z * radii.z * k);
-        E.set((gr() - 0.5) * 1.6, Math.atan2(x, z) + (gr() - 0.5) * 1.2, (gr() - 0.5) * 1.6);
-        Q.setFromEuler(E);
-        const s = size * (0.75 + gr() * 0.5);
-        M.compose(V, Q, new THREE.Vector3(1, 1, 1));
-        addCard(F, s, s, M, center, radii, 1);
-      }
-      return toGeo(F);
-    };
-    // stumbrs ar zariem
-    const cyl = (r0, r1, len, seg = 7) => { const g = new THREE.CylinderGeometry(r1, r0, len, seg, 2); g.translate(0, len / 2, 0); return g; };
-    const branch = (from, to, r0, r1) => {
-      const dir = new THREE.Vector3().subVectors(to, from), len = dir.length();
-      const g = cyl(r0, r1, len, 5);
-      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
-      g.translate(from.x, from.y, from.z);
-      return g;
-    };
-    const trunkWith = (h, r0, r1, branches) => {
-      const parts = [cyl(r0, r1, h, 9), ...branches];
-      // nedaudz nelīdzens stumbrs
-      const g = mergeGeometries(parts.map((p) => p.index ? p.toNonIndexed() : p));
-      const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const y = p.getY(i);
-        p.setX(i, p.getX(i) + Math.sin(y * 1.3) * 0.04);
-        p.setZ(i, p.getZ(i) + Math.cos(y * 1.1) * 0.03);
-      }
-      g.computeVertexNormals();
-      return g;
-    };
-    const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
-
-    // EGLE: skuju zaru virpuļi, nokareni uz leju, kas īsāki uz augšu
-    const spruceF = foliage();
-    {
-      const center = v3(0, 3.6, 0), radii = v3(2.2, 3.8, 2.2);
-      const whorls = 12;
-      for (let i = 0; i < whorls; i++) {
-        const t = i / (whorls - 1);
-        const y = 0.9 + t * 6.0;
-        const L = 0.35 + 2.0 * Math.pow(1 - t, 0.95);
-        const n = t > 0.8 ? 4 : 6;
-        for (let k = 0; k < n; k++) {
-          const a = (k / n) * Math.PI * 2 + i * 0.9 + gr() * 0.4;
-          const droop = 0.35 + 0.35 * (1 - t) + gr() * 0.15;
-          for (const roll of [0.45, -0.45]) {
-            // kartiņa guļ horizontāli (x = garums uz āru), tad noliecas un pagriežas
-            M.identity();
-            const m1 = new THREE.Matrix4().makeRotationX(-Math.PI / 2 + roll);
-            const m0 = new THREE.Matrix4().makeTranslation(L / 2, 0, 0);
-            const m2 = new THREE.Matrix4().makeRotationZ(-droop);
-            const m3 = new THREE.Matrix4().makeRotationY(a);
-            const m4 = new THREE.Matrix4().makeTranslation(0, y, 0);
-            M.multiply(m4).multiply(m3).multiply(m2).multiply(m0).multiply(m1);
-            addCard(spruceF, L, L * 0.55, M, center, radii, 1);
-          }
-        }
-      }
-      // galotne
-      for (let k = 0; k < 3; k++) {
-        M.makeRotationY(k * Math.PI / 3).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)).setPosition(0, 7.1, 0);
-        addCard(spruceF, 1.5, 0.8, M, center, radii, 1);
-      }
-    }
-    const spruceG = toGeo(spruceF);
-
-    // PRIEDE: augsts kails stumbrs, skuju pušķi galotnē
-    const pineBranches = [], pineParts = [];
-    const pineClumps = [[0, 7.4, 0, 1.5], [1.1, 6.6, 0.4, 1.2], [-1.0, 6.3, -0.5, 1.2], [0.3, 5.7, -1.1, 1.1], [-0.4, 6.9, 0.9, 1.0]];
-    for (const [x, y, z, s] of pineClumps) {
-      if (x || z) pineBranches.push(branch(v3(0, y - 0.9, 0), v3(x * 0.9, y, z * 0.9), 0.07, 0.03));
-      pineParts.push(leafCloud(7, v3(x, y, z), v3(s * 0.9, s * 0.45, s * 0.9), s * 1.25));
-    }
-    const pineG = mergeGeometries(pineParts);
-    {
-      // pārrēķina normāles no kopējā vainaga centra, lai viss vainags ēnojas vienoti
-      const p = pineG.attributes.position, nn = pineG.attributes.normal;
-      for (let i = 0; i < p.count; i++) {
-        N.set(p.getX(i) / 1.8, (p.getY(i) - 6.6) / 1.0, p.getZ(i) / 1.8).normalize(); N.y += 0.35; N.normalize();
-        nn.setXYZ(i, N.x, N.y, N.z);
-      }
-    }
-    // BĒRZS: slaids balts stumbrs, nokarena gaiša lapotne
-    const birchBranches = [
-      branch(v3(0, 3.0, 0), v3(0.9, 4.6, 0.3), 0.06, 0.025), branch(v3(0, 3.6, 0), v3(-0.8, 5.0, -0.4), 0.05, 0.02),
-      branch(v3(0, 4.2, 0), v3(0.2, 5.6, -0.9), 0.05, 0.02),
-    ];
-    const birchG = leafCloud(30, v3(0, 4.9, 0), v3(1.5, 2.1, 1.5), 1.35);
-    // OZOLS: resns stumbrs, plats kupls vainags
-    const oakBranches = [
-      branch(v3(0, 2.4, 0), v3(1.8, 3.8, 0.5), 0.2, 0.08), branch(v3(0, 2.6, 0), v3(-1.6, 3.9, -0.7), 0.18, 0.07),
-      branch(v3(0, 2.8, 0), v3(0.3, 4.4, -1.6), 0.16, 0.06), branch(v3(0, 3.0, 0), v3(-0.3, 4.8, 1.4), 0.15, 0.06),
-    ];
-    const oakG = leafCloud(40, v3(0, 4.5, 0), v3(2.7, 1.9, 2.7), 1.9);
-    const bushG = leafCloud(12, v3(0, 0.55, 0), v3(0.95, 0.55, 0.95), 0.9);
-
-    const bark = canvasTexture(64, 256, (g, w, h) => {
-      g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 500; i++) { const l = 90 + Math.random() * 150; g.fillStyle = `rgb(${l},${l},${l})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 5 + Math.random() * 20); }
-      for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(30,30,30,0.5)'; g.fillRect(Math.random() * w, Math.random() * h, 1, 10 + Math.random() * 30); }
-    });
-    bark.wrapS = bark.wrapT = THREE.RepeatWrapping;
-    const birchBark = canvasTexture(64, 256, (g, w, h) => {
-      g.fillStyle = '#e6e3d8'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 400; i++) { const l = 200 + Math.random() * 55; g.fillStyle = `rgb(${l},${l},${l - 8})`; g.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 10, 1); }
-      for (let i = 0; i < 55; i++) { g.fillStyle = `rgba(25,22,20,${0.6 + Math.random() * 0.35})`; g.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 20, 1 + Math.random() * 3); }
-      const grd = g.createLinearGradient(0, h * 0.75, 0, h); grd.addColorStop(0, 'rgba(40,35,30,0)'); grd.addColorStop(1, 'rgba(40,35,30,0.85)');
-      g.fillStyle = grd; g.fillRect(0, 0, w, h);
-    });
-    const barkM = (color, map) => { const m = new THREE.MeshStandardMaterial({ color, map, roughness: 1 }); return natureMaterial(m, { wind: 0.002 }); };
-    bark.repeat.set(2, 2);
-    const foliageM = (tex, { wind = 0.012, ...opts } = {}) => natureMaterial(new THREE.MeshStandardMaterial({
-      map: tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85, ...opts,
-    }), { wind, flutter: 0.025, keepNormals: true, translucent: 0.12 });
-    const spruceTex = spruceTexture(), pineTex = pineTexture();
-    const types = [
-      ['egle', trunkWith(6.6, 0.28, 0.06, []), barkM('#6a5442', bark), spruceG, foliageM(spruceTex, { color: '#c8d8c0', wind: 0.008 })],
-      ['priede', trunkWith(7.2, 0.26, 0.1, pineBranches), barkM('#b07a52', bark), pineG, foliageM(pineTex, { color: '#d0dcc0' })],
-      ['berzs', trunkWith(6.0, 0.18, 0.05, birchBranches), barkM('#ffffff', birchBark), birchG, foliageM(leafTexture('berzs'), { wind: 0.016 })],
-      ['ozols', trunkWith(3.4, 0.5, 0.3, oakBranches), barkM('#7a6656', bark), oakG, foliageM(leafTexture('ozols'))],
-    ];
-    this.treeTypes = types; // sētas laukos koki ar tiem pašiem modeļiem (nocērtami)
-    const dummy = new THREE.Object3D();
-    const tc = new THREE.Color();
-    const place = (d, y0 = 0) => {
-      dummy.position.set(d.x, d.y - 0.15 + y0, d.z);
-      dummy.rotation.set(d.tilt || 0, d.ry, (d.tilt || 0) * 0.7);
-      dummy.scale.set(d.s, d.s * (0.92 + ((d.ry * 7.3) % 1) * 0.16), d.s);
-    };
-    const tint = (d) => { const v = (d.ry * 13.7) % 1; return tc.setRGB(0.88 + v * 0.18, 0.9 + v * 0.14, 0.86 + ((d.ry * 3.1) % 1) * 0.16); };
-    const im = (geo, material, list, shadow) => {
-      const m = new THREE.InstancedMesh(geo, material, list.length);
-      list.forEach((d, i) => { place(d); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, tint(d)); });
-      m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere();
-      this.group.add(m);
-      return m;
-    };
-    // tālajiem kokiem: iepriekš uzzīmēti attēli (impostori) — 4 trijstūri uz koku
-    const atlas = this.renderer ? this.makeImpostorAtlas(types) : null;
-    const quad = (() => {
-      const parts = [0, Math.PI / 2].map((a) => { const q = new THREE.PlaneGeometry(1, 1); q.translate(0, 0.5, 0); q.rotateY(a); return q; });
-      const g = mergeGeometries(parts);
-      const p = g.attributes.position, nn = g.attributes.normal;
-      for (let i = 0; i < p.count; i++) { N.set(p.getX(i) * 1.4, 0.55 + p.getY(i) * 0.3, p.getZ(i) * 1.4).normalize(); nn.setXYZ(i, N.x, N.y, N.z); }
-      return g;
-    })();
-    let impM = null;
-    if (atlas) {
-      impM = new THREE.MeshStandardMaterial({ map: atlas.tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 });
-      impM.onBeforeCompile = (sh) => {
-        sh.vertexShader = 'attribute float aSpecies;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.x = (vMapUv.x + aSpecies) * 0.25;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/normal\s*\*=\s*faceDirection;/g, ''));
-      };
-      impM.customProgramCacheKey = () => 'impostor';
-    }
-    // grupējam pa apgabaliem: tuvumā pilni koki, tālumā impostori
-    this.lodChunks = this.lodChunks || new Map();
-    const chunkOf = (d) => {
-      const kx = Math.floor(d.x / LOD_CH), kz = Math.floor(d.z / LOD_CH), key = kx + ',' + kz;
-      if (!this.lodChunks.has(key)) this.lodChunks.set(key, { cx: (kx + 0.5) * LOD_CH, cz: (kz + 0.5) * LOD_CH, hi: [], lo: [] });
-      return this.lodChunks.get(key);
-    };
-    const buckets = new Map();
-    const kinds = ['egle', 'priede', 'berzs', 'ozols'];
-    for (const k of [...kinds, 'bush']) for (const d of lists[k]) {
-      const ch = chunkOf(d);
-      if (!buckets.has(ch)) buckets.set(ch, { egle: [], priede: [], berzs: [], ozols: [], bush: [] });
-      buckets.get(ch)[k].push(d);
-    }
-    const bushM = foliageM(leafTexture('bush'), { wind: 0.03 });
-    this.bushParts = [bushG, bushM];
-    for (const [ch, b] of buckets) {
-      for (const [k, tg, tm, cg, cm] of types) {
-        if (!b[k].length) continue;
-        ch.hi.push(im(tg, tm, b[k], true), im(cg, cm, b[k], true));
-      }
-      if (b.bush.length) ch.hi.push(im(bushG, bushM, b.bush, false));
-      if (atlas) {
-        const all = [];
-        kinds.forEach((k, si) => b[k].forEach((d) => all.push([d, si])));
-        if (!all.length) continue;
-        const g = quad.clone();
-        const sp = new Float32Array(all.length);
-        const m = new THREE.InstancedMesh(g, impM, all.length);
-        all.forEach(([d, si], i) => {
-          const A = atlas.dims[si];
-          place(d, A.y0 * d.s);
-          dummy.scale.set(A.w * d.s, A.h * dummy.scale.y, A.w * d.s);
-          dummy.rotation.x = 0; dummy.rotation.z = 0;
-          dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, tint(d));
-          sp[i] = si;
-        });
-        g.setAttribute('aSpecies', new THREE.InstancedBufferAttribute(sp, 1));
-        m.computeBoundingSphere();
-        m.receiveShadow = true;
-        m.visible = false;
-        this.group.add(m);
-        ch.lo.push(m);
-      }
-    }
-  }
-
-  // Uzzīmē katru koka veidu no sāniem tekstūrā (4 kolonnas), ko izmanto tālajiem kokiem
-  makeImpostorAtlas(types) {
-    const r = this.renderer, CW = 256, CHh = 512;
-    const rt = new THREE.WebGLRenderTarget(CW * 4, CHh, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
-    this.impostorRT = rt;
-    const scene = new THREE.Scene();
-    const prevTarget = r.getRenderTarget(), prevColor = new THREE.Color(), prevAlpha = r.getClearAlpha(), prevAuto = r.autoClear;
-    r.getClearColor(prevColor);
-    r.setClearColor('#3d5a2c', 0);
-    r.setRenderTarget(rt); r.clear();
-    r.autoClear = false;
-    const dims = [];
-    types.forEach(([, tg, tm, cg, cm], i) => {
-      scene.clear();
-      const trunk = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ map: tm.map, color: tm.color.clone().multiplyScalar(0.75) }));
-      const fol = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ map: cm.map, color: cm.color, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide }));
-      scene.add(trunk, fol);
-      const bb = new THREE.Box3().setFromObject(scene);
-      const w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z, (bb.max.y - bb.min.y) / 2) * 1.04;
-      const cam = new THREE.OrthographicCamera(-w / 2, w / 2, bb.min.y + w * 2, bb.min.y, 0.1, 100);
-      cam.position.set(0, 0, 30); cam.lookAt(0, 0, 0);
-      cam.top = bb.min.y + w * 2; cam.bottom = bb.min.y; cam.updateProjectionMatrix();
-      rt.viewport.set(i * CW, 0, CW, CHh); rt.scissor.set(i * CW, 0, CW, CHh); rt.scissorTest = true;
-      r.setRenderTarget(rt);
-      r.render(scene, cam);
-      dims.push({ w, h: w * 2, y0: bb.min.y });
-      trunk.material.dispose(); fol.material.dispose();
-    });
-    rt.scissorTest = false; rt.viewport.set(0, 0, CW * 4, CHh);
-    r.setRenderTarget(prevTarget);
-    r.setClearColor(prevColor, prevAlpha);
-    r.autoClear = prevAuto;
-    return { tex: rt.texture, dims };
+    this.plantTrees(lists);
   }
 
   // Redzamība pēc attāluma: tuvu pilni koki, tālu impostori; sīkas detaļas tikai tuvumā
@@ -1686,13 +1716,7 @@ export class World {
       const k = d > TERR_LOD ? 1 : 0;
       if (k !== t.k) { t.m.geometry = t.lods[k]; t.k = k; }
     }
-    if (this.lodChunks) for (const ch of this.lodChunks.values()) {
-      const d = Math.hypot(ch.cx - x, ch.cz - z);
-      const far = Math.min(400, (this.farCull || 450) + 40);
-      const near = d < (this.treeNear || 100) || !ch.lo.length;
-      for (const m of ch.hi) m.visible = near && d < far;
-      for (const m of ch.lo) m.visible = !near && d < far;
-    }
+    this.updateTrees(x,z);
     const ds = this.detailScale || 1;
     if (this.distCull) for (const c of this.distCull) c.mesh.visible = Math.hypot(c.cx - x, c.cz - z) < c.max * ds;
   }
@@ -1808,20 +1832,15 @@ export class World {
       gTex.magFilter = gTex.minFilter = THREE.LinearFilter; gTex.needsUpdate = true;
 
       const farm = this.mode === 'farm';
-      const COUNT = farm ? 14500 : 26000, TILE = farm ? 47 : 84; // ~42 m ap spēlētāju; blīvumu maina grafikas līmenis (grassMesh.count)
-      const quads = [];
-      if (!farm) for (let k = 0; k < 3; k++) {
-        const q = new THREE.PlaneGeometry(0.75, .5); q.translate(0, .25, 0); q.rotateY(k * Math.PI / 3);
-        quads.push(q);
-      }
-      const tg = farm ? blades() : mergeGeometries(quads);
+      const COUNT = 14500, TILE = 47;
+      const tg = blades();
       const tn = tg.attributes.normal;
       for (let i = 0; i < tn.count; i++) tn.setXYZ(i, 0, 1, 0);
       const off = new Float32Array(COUNT * 4);
       const gr = mulberry32(this.seed + 62);
       for (let i = 0; i < COUNT; i++) off.set([gr() * TILE, gr() * TILE, gr() * 6.28, 0.7 + gr() * 0.7], i * 4);
       tg.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4));
-      const gm = new THREE.MeshStandardMaterial({ map: farm ? null : grassTexture(), alphaTest: farm ? 0 : 0.45, side: THREE.DoubleSide, roughness: 1 });
+      const gm = new THREE.MeshStandardMaterial({  side: THREE.DoubleSide, roughness: 1 });
       const U = { uCenter: { value: new THREE.Vector2() }, uHeightTex: { value: hTex }, uGroundTex: { value: gTex }, uGrassR: { value: 1 } };
       this.grassCenter = U.uCenter.value;
       this.grassR = U.uGrassR; // zāles lauka rādiuss (grafikas līmenis)
@@ -1845,7 +1864,7 @@ export class World {
           float cs = cos(aOff.z), sn = sin(aOff.z);
           transformed.xz = mat2(cs, -sn, sn, cs) * transformed.xz;
           transformed *= vec3(gs, gs * (0.75 + 0.5 * gc.a), gs);
-          float wk = position.y * ${farm ? '0.53' : '0.32'};
+          float wk = position.y * 0.53;
           float ph = gp.x * 0.11 + gp.y * 0.07;
           float gust = 0.6 + 0.4 * sin(uWind * 0.35 + gp.x * 0.012);
           transformed.x += (sin(uWind * 1.6 + ph) * 0.7 + sin(uWind * 3.7 + ph * 2.7) * 0.3) * wk * gust;
@@ -1865,7 +1884,7 @@ export class World {
           .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vGrass;')
           .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/normal\s*\*=\s*faceDirection;/g, ''));
       };
-      gm.customProgramCacheKey = () => 'grassfield' + COUNT;
+      gm.customProgramCacheKey = () => 'grassfield' + COUNT + farm;
       const gim = new THREE.InstancedMesh(tg, gm, COUNT);
       gim.frustumCulled = false;
       gim.userData.full = COUNT;
@@ -1952,40 +1971,7 @@ export class World {
   }
 
   buildClouds() {
-    if (this.mode === 'farm') return summerClouds(this);
-    const rnd = mulberry32(this.seed + 5);
-    this.clouds = new THREE.Group();
-    // gubu mākoņi: daudz mīkstu kamolu, gaišāka augša un pelēcīgāka, plakana apakša
-    const mkTex = () => canvasTexture(256, 128, (g, w, h) => {
-      const puffs = [];
-      for (let i = 0; i < 70; i++) {
-        const x = 30 + Math.random() * 196, base = 92;
-        const hump = Math.max(0, 1 - Math.abs(x - 128) / 110);
-        const y = base - Math.random() * 50 * hump - 6;
-        puffs.push([x, y, 10 + Math.random() * 22 * (0.4 + hump)]);
-      }
-      for (const [x, y, r] of puffs) {
-        const grd = g.createRadialGradient(x, y - r * 0.3, 0, x, y, r);
-        const shade = Math.min(1, Math.max(0, (92 - y) / 60));
-        const l = 200 + shade * 55 | 0;
-        grd.addColorStop(0, `rgba(${l},${l},${l + 4},0.5)`); grd.addColorStop(0.6, `rgba(${l - 10},${l - 8},${l},0.25)`); grd.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = grd; g.fillRect(x - r, y - r, r * 2, r * 2);
-      }
-      // nogriež apakšu plakanāku
-      const fade = g.createLinearGradient(0, 88, 0, 112); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
-      g.globalCompositeOperation = 'destination-out'; g.fillStyle = fade; g.fillRect(0, 88, w, h - 88);
-    });
-    const texs = [mkTex(), mkTex(), mkTex()];
-    for (let i = 0; i < 20; i++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texs[i % 3], transparent: true, depthWrite: false, fog: false, opacity: 0.92, toneMapped: false, color: '#e8ecf0' }));
-      const s = 70 + rnd() * 70;
-      sp.scale.set(s, s * 0.5, 1);
-      const c = new THREE.Group();
-      c.add(sp);
-      c.position.set((rnd() - 0.5) * 600, 85 + rnd() * 35, (rnd() - 0.5) * 640);
-      this.clouds.add(c);
-    }
-    this.group.add(this.clouds);
+    summerClouds(this);
   }
 
   updateClouds(dt, cam) {

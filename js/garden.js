@@ -5,13 +5,13 @@
 // Saglabājumā: save.gd = { xp, land } (land — LAND indekss).
 // Garden — Game papildinājums (mixin).
 import * as THREE from 'three';
-import { CROPS, TREES } from './data.js?v=2.6.0';
-import { TILE, GARDEN_T, rotPlot } from './world.js?v=2.6.0';
-import { mat } from './util.js?v=2.6.0';
-import { $, toast, sfx, showPanel, refreshPanel, el, itemRow } from './ui.js?v=2.6.0';
-import { iconEl } from './icons.js?v=2.6.0';
-import { FARM } from './zones.js?v=2.6.0';
-import { voice } from './audio.js?v=2.6.0';
+import { CROPS, TREES } from './data.js?v=2.7.0';
+import { TILE, GARDEN_T, rotPlot } from './world.js?v=2.7.0';
+import { mat } from './util.js?v=2.7.0';
+import { $, toast, sfx, showPanel, refreshPanel, el, itemRow } from './ui.js?v=2.7.0';
+import { iconEl } from './icons.js?v=2.7.0';
+import { FARM } from './zones.js?v=2.7.0';
+import { voice } from './audio.js?v=2.7.0';
 
 // cik XP vajag, lai sasniegtu līmeni n (1. līmenis — 0)
 export const MAX_LVL = 24;  // 1.36.0: bija 12
@@ -116,8 +116,9 @@ export const Garden = {
     if (!b || !this.save.gd) return;
     const xp = this.save.gd.xp, L = levelOf(xp);
     const p = L >= MAX_LVL ? 1 : (xp - xpFor(L)) / (xpFor(L + 1) - xpFor(L));
-    b.textContent = `🌱 ${L}`;
-    b.style.background = `linear-gradient(90deg, rgba(140,220,110,.95) ${Math.round(p * 100)}%, rgba(255,255,255,.88) ${Math.round(p * 100)}%)`;
+    b.textContent = String(L);
+    b.style.setProperty('--progress', Math.round(p*100)+'%');
+    b.setAttribute('aria-label',`Dārzs, ${L}. līmenis`);
   },
 
   // nākamais dārza paplašinājums (null — jau pilns)

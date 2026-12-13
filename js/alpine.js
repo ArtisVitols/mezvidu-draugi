@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { toyMaterial, registerParts } from './assets.js?v=2.6.0';
-import { VERSION } from './version.js?v=2.6.0';
-import { mulberry32 } from './noise.js?v=2.6.0';
+import { toyMaterial, registerParts } from './assets.js?v=2.7.0';
+import { VERSION } from './version.js?v=2.7.0';
+import { mulberry32 } from './noise.js?v=2.7.0';
 
 export const winterSun = new T.Vector3(-.69,.49,.52).normalize();
 const models = new Map();

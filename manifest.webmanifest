@@ -4,8 +4,8 @@
   "start_url": "./",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#3d9b4a",
-  "theme_color": "#2f7d32",
+  "background_color": "#103e43",
+  "theme_color": "#103e43",
   "lang": "lv",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }
